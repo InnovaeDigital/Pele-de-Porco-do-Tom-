@@ -68,6 +68,14 @@ const loginEmailInput = document.querySelector("#login-email");
 const loginPassword = document.querySelector("#login-password");
 const loginError = document.querySelector("#login-error");
 const btnLogin = document.querySelector("#btn-login");
+
+// Diagnóstico de ambiente e conexão Firebase
+if (window.location.protocol === "file:") {
+  if (loginError) {
+    loginError.textContent = "Atenção: você abriu o arquivo diretamente via file://. O Firebase Authentication exige rodar por servidor local (http://localhost) ou hospedagem online (https://).";
+  }
+}
+
 const btnLogout = document.querySelector("#btn-logout");
 
 const storageDetailEl = document.querySelector("#storage-detail");
@@ -782,6 +790,12 @@ loginForm.addEventListener("submit", async (e) => {
       loginError.textContent = "E-mail ou senha inválidos. Verifique os dados e tente novamente.";
     } else if (err.code === "auth/too-many-requests") {
       loginError.textContent = "Muitas tentativas seguidas. Aguarde alguns instantes e tente de novo.";
+    } else if (err.code === "auth/network-request-failed") {
+      loginError.textContent = "Falha de rede ao conectar ao Firebase. Verifique sua internet, bloqueadores/extensões ou se está rodando em http/https.";
+    } else if (err.code === "auth/unauthorized-domain") {
+      loginError.textContent = "Domínio não autorizado no Firebase Authentication. Adicione este domínio em Firebase Console > Authentication > Settings > Authorized domains.";
+    } else if (err.code === "auth/operation-not-allowed") {
+      loginError.textContent = "Login por E-mail/Senha não está ativado no Firebase Authentication.";
     } else {
       loginError.textContent = "Erro ao autenticar: " + (err.code || err.message);
     }
