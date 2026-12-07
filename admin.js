@@ -72,6 +72,8 @@ const userEmailEl = document.querySelector("#user-email");
 
 const loginForm = document.querySelector("#login-form");
 const loginUser = document.querySelector("#login-user");
+const customEmailWrap = document.querySelector("#custom-email-wrap");
+const loginEmailInput = document.querySelector("#login-email");
 const loginPassword = document.querySelector("#login-password");
 const loginError = document.querySelector("#login-error");
 const btnLogin = document.querySelector("#btn-login");
@@ -91,6 +93,9 @@ const formTitle = document.querySelector("#form-title");
 const entryAmount = document.querySelector("#entry-amount");
 const entryDate = document.querySelector("#entry-date");
 const entryTitle = document.querySelector("#entry-title");
+const entryClientSelectWrap = document.querySelector("#entry-client-select-wrap");
+const entryClientSelect = document.querySelector("#entry-client-select");
+const entrySupplierWrap = document.querySelector("#entry-supplier-wrap");
 const entryParty = document.querySelector("#entry-party");
 const entryNotes = document.querySelector("#entry-notes");
 const entryFeedback = document.querySelector("#entry-feedback");
@@ -112,10 +117,24 @@ const kpiMargemPct = document.querySelector("#kpi-margem-pct");
 const kpiReceber = document.querySelector("#kpi-receber");
 const kpiReceberCount = document.querySelector("#kpi-receber-count");
 
+// Clientes (Área exclusiva)
+const clientForm = document.querySelector("#client-form");
+const clientFormTitle = document.querySelector("#client-form-title");
+const clientNameInput = document.querySelector("#client-name");
+const clientPhoneInput = document.querySelector("#client-phone");
+const clientAddressInput = document.querySelector("#client-address");
+const clientNotesInput = document.querySelector("#client-notes");
+const clientFeedback = document.querySelector("#client-feedback");
+const btnSaveClient = document.querySelector("#btn-save-client");
+const btnCancelClientEdit = document.querySelector("#btn-cancel-client-edit");
+const clientsListEl = document.querySelector("#clients-list");
+const clientsCountEl = document.querySelector("#clients-count");
+const clientSearchInput = document.querySelector("#client-search-input");
+
 // Relatório mensal de material vendido e lucro por cliente
 const saleItemForm = document.querySelector("#sale-item-form");
 const saleItemFormTitle = document.querySelector("#sale-item-form-title");
-const saleClientInput = document.querySelector("#sale-client");
+const saleClientSelect = document.querySelector("#sale-client");
 const saleMaterialInput = document.querySelector("#sale-material");
 const saleQtyInput = document.querySelector("#sale-qty");
 const saleUnitSelect = document.querySelector("#sale-unit");
@@ -151,16 +170,19 @@ const usersListEl = document.querySelector("#users-list");
 let currentUser = null;
 let currentProfile = null;
 let unsubEntries = null;
+let unsubClients = null;
 let unsubSalesItems = null;
 let unsubUsers = null;
 
 let allEntries = [];
+let allClients = [];
 let allSalesItems = [];
 let allAdmins = [];
 
 let selectedType = "venda";
 let activeFilter = "todos";
 let editingId = null;
+let editingClientId = null;
 let editingSaleId = null;
 
 function getTodayISO() {
@@ -230,22 +252,33 @@ function getProfileByEmail(email) {
   return null;
 }
 
+function activateSection(target) {
+  document.querySelectorAll(".section-tab").forEach((b) => {
+    const isAct = b.dataset.section === target;
+    b.classList.toggle("active", isAct);
+    b.setAttribute("aria-selected", String(isAct));
+  });
+  document.querySelectorAll(".tab-panel").forEach((panel) => {
+    panel.hidden = panel.id !== `panel-${target}`;
+  });
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
 // Alternância de abas internas
 document.querySelectorAll(".section-tab").forEach((tabBtn) => {
   tabBtn.addEventListener("click", () => {
-    const target = tabBtn.dataset.section;
-    document.querySelectorAll(".section-tab").forEach((b) => {
-      const isAct = b.dataset.section === target;
-      b.classList.toggle("active", isAct);
-      b.setAttribute("aria-selected", String(isAct));
-    });
-    document.querySelectorAll(".tab-panel").forEach((panel) => {
-      panel.hidden = panel.id !== `panel-${target}`;
-    });
+    activateSection(tabBtn.dataset.section);
   });
 });
 
-// Tipo de lançamento do caixa
+// Botões de atalho "+ Cadastrar novo cliente" dentro das vendas
+document.querySelectorAll("[data-goto-section]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    activateSection(btn.dataset.gotoSection);
+  });
+});
+
+// Tipo de lançamento do caixa (alterna entre Seletor de Cliente e Fornecedor livre)
 function setFormType(type) {
   selectedType = type;
   document.querySelectorAll(".type-tabs button").forEach((btn) => {
@@ -253,6 +286,11 @@ function setFormType(type) {
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-pressed", String(active));
   });
+
+  const isClientSale = type === "venda" || type === "receber";
+  entryClientSelectWrap.hidden = !isClientSale;
+  entryClientSelect.required = isClientSale;
+  entrySupplierWrap.hidden = isClientSale;
 }
 
 document.querySelectorAll(".type-tabs button").forEach((btn) => {
@@ -270,6 +308,7 @@ document.querySelectorAll(".filter-pills button").forEach((btn) => {
 });
 
 searchInput.addEventListener("input", renderCaixa);
+clientSearchInput.addEventListener("input", renderClientsList);
 reportSearchInput.addEventListener("input", renderRelatorioMensal);
 monthFilter.addEventListener("change", () => {
   renderCaixa();
@@ -282,49 +321,87 @@ btnClearMonth.addEventListener("click", () => {
 });
 storageCapSelect.addEventListener("change", updateStorageMonitor);
 
-// Popula o seletor de administradores
-loginUser.innerHTML = Object.values(ADMIN_PROFILES)
-  .map((p) => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)}</option>`)
-  .join("");
+// Popula o seletor de login incluindo opção para usuários cadastrados por e-mail
+loginUser.innerHTML =
+  Object.values(ADMIN_PROFILES)
+    .map((p) => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)}</option>`)
+    .join("") + `<option value="custom">Outro usuário cadastrado (e-mail)</option>`;
+
+loginUser.addEventListener("change", () => {
+  const isCustom = loginUser.value === "custom";
+  customEmailWrap.hidden = !isCustom;
+  loginEmailInput.required = isCustom;
+  loginPassword.inputMode = isCustom ? "text" : "numeric";
+  loginPassword.placeholder = isCustom ? "Digite sua senha" : "••••";
+  loginError.textContent = "";
+});
 
 // Login / Logout
 loginForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   loginError.textContent = "";
 
-  const profile = ADMIN_PROFILES[loginUser.value];
-  const pin = loginPassword.value.trim();
+  const selectedKey = loginUser.value;
+  const rawPass = loginPassword.value.trim();
 
-  if (!profile) {
-    loginError.textContent = "Selecione um administrador válido.";
+  if (!rawPass) {
+    loginError.textContent = "Digite a senha para entrar.";
     return;
   }
 
-  if (pin !== profile.expectedPin) {
-    loginError.textContent = "Senha incorreta para este administrador.";
-    return;
+  let emailToAuth = "";
+  let passwordToAuth = "";
+  let presetProfile = null;
+
+  if (selectedKey === "custom") {
+    emailToAuth = loginEmailInput.value.trim().toLowerCase();
+    if (!emailToAuth) {
+      loginError.textContent = "Informe o e-mail do usuário cadastrado.";
+      return;
+    }
+    passwordToAuth = rawPass;
+  } else {
+    presetProfile = ADMIN_PROFILES[selectedKey];
+    if (!presetProfile) {
+      loginError.textContent = "Selecione um administrador válido.";
+      return;
+    }
+    if (rawPass !== presetProfile.expectedPin) {
+      loginError.textContent = "Senha incorreta para este administrador.";
+      return;
+    }
+    emailToAuth = presetProfile.email;
+    passwordToAuth = toFirebasePassword(rawPass);
   }
 
   btnLogin.disabled = true;
   btnLogin.textContent = "Entrando...";
 
-  const fbPassword = toFirebasePassword(pin);
-
   try {
-    await signInWithEmailAndPassword(auth, profile.email, fbPassword);
+    await signInWithEmailAndPassword(auth, emailToAuth, passwordToAuth);
   } catch (err) {
     if (
-      err.code === "auth/user-not-found" ||
-      err.code === "auth/invalid-credential" ||
-      err.code === "auth/invalid-login-credentials"
+      presetProfile &&
+      (err.code === "auth/user-not-found" ||
+        err.code === "auth/invalid-credential" ||
+        err.code === "auth/invalid-login-credentials")
     ) {
       try {
-        const cred = await createUserWithEmailAndPassword(auth, profile.email, fbPassword);
-        await updateProfile(cred.user, { displayName: profile.name });
+        const cred = await createUserWithEmailAndPassword(auth, emailToAuth, passwordToAuth);
+        await updateProfile(cred.user, { displayName: presetProfile.name });
       } catch (createErr) {
         loginError.textContent =
-          "Ative o provedor E-mail/Senha no Firebase Authentication (" + (createErr.code || "erro") + ").";
+          "Não foi possível autenticar (" + (createErr.code || "erro") + "). Verifique o Firebase Auth.";
       }
+    } else if (
+      err.code === "auth/user-not-found" ||
+      err.code === "auth/invalid-credential" ||
+      err.code === "auth/wrong-password" ||
+      err.code === "auth/invalid-login-credentials"
+    ) {
+      loginError.textContent = "E-mail ou senha inválidos. Verifique os dados e tente novamente.";
+    } else if (err.code === "auth/too-many-requests") {
+      loginError.textContent = "Muitas tentativas seguidas. Aguarde alguns instantes e tente de novo.";
     } else {
       loginError.textContent = "Erro ao autenticar: " + (err.code || err.message);
     }
@@ -340,10 +417,11 @@ btnLogout.addEventListener("click", async () => {
 
 onAuthStateChanged(auth, async (user) => {
   currentUser = user;
-  [unsubEntries, unsubSalesItems, unsubUsers].forEach((fn) => {
+  [unsubEntries, unsubClients, unsubSalesItems, unsubUsers].forEach((fn) => {
     if (typeof fn === "function") fn();
   });
   unsubEntries = null;
+  unsubClients = null;
   unsubSalesItems = null;
   unsubUsers = null;
 
@@ -381,6 +459,7 @@ onAuthStateChanged(auth, async (user) => {
     sessionBar.hidden = true;
     loginPassword.value = "";
     allEntries = [];
+    allClients = [];
     allSalesItems = [];
     allAdmins = [];
   }
@@ -418,6 +497,23 @@ function subscribeAllCollections() {
     }
   );
 
+  const clientsRef = collection(db, "empresa", "tome", "clientes");
+  unsubClients = onSnapshot(
+    query(clientsRef),
+    (snapshot) => {
+      allClients = snapshot.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "pt-BR"));
+      populateClientSelects();
+      renderClientsList();
+      updateStorageMonitor();
+    },
+    (err) => {
+      console.error("Erro Firestore clientes:", err);
+      clientsListEl.innerHTML = `<p class="empty-state">Erro ao carregar clientes (${escapeHTML(err.code || "Firestore")}).</p>`;
+    }
+  );
+
   const salesItemsRef = collection(db, "empresa", "tome", "vendas_materiais");
   unsubSalesItems = onSnapshot(
     query(salesItemsRef),
@@ -437,6 +533,12 @@ function subscribeAllCollections() {
     query(adminsRef),
     (snapshot) => {
       allAdmins = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const resolved = getProfileByEmail(currentUser?.email);
+      if (resolved) {
+        currentProfile = resolved;
+        const roleLabel = currentProfile.role === "operador" ? "Operador" : "Admin Full";
+        userEmailEl.textContent = `${currentProfile.name} · ${roleLabel}`;
+      }
       renderUsersList();
       updateStorageMonitor();
     },
@@ -446,11 +548,170 @@ function subscribeAllCollections() {
   );
 }
 
+// Popula os seletores exclusivos de cliente nas abas de Caixa e Material Vendido
+function populateClientSelects(selectedClientId = "") {
+  const buildOptions = (currentVal) => {
+    if (allClients.length === 0) {
+      return `<option value="">Nenhum cliente cadastrado — cadastre na aba Novo Cliente</option>`;
+    }
+    const base = `<option value="">Selecione um cliente cadastrado...</option>`;
+    const opts = allClients
+      .map((c) => {
+        const label = c.phone ? `${c.name} (${c.phone})` : c.name;
+        const isSel = c.id === currentVal || c.name === currentVal ? "selected" : "";
+        return `<option value="${escapeHTML(c.id)}" ${isSel}>${escapeHTML(label)}</option>`;
+      })
+      .join("");
+    return base + opts;
+  };
+
+  const prevEntryVal = selectedClientId || entryClientSelect.value;
+  const prevSaleVal = selectedClientId || saleClientSelect.value;
+
+  entryClientSelect.innerHTML = buildOptions(prevEntryVal);
+  saleClientSelect.innerHTML = buildOptions(prevSaleVal);
+}
+
+// CRUD de Clientes (Área Exclusiva)
+function resetClientForm() {
+  editingClientId = null;
+  clientFormTitle.textContent = "Cadastrar novo cliente";
+  btnSaveClient.textContent = "Salvar cliente ↗";
+  btnCancelClientEdit.hidden = true;
+  clientNameInput.value = "";
+  clientPhoneInput.value = "";
+  clientAddressInput.value = "";
+  clientNotesInput.value = "";
+}
+
+btnCancelClientEdit.addEventListener("click", () => {
+  resetClientForm();
+  clientFeedback.textContent = "";
+});
+
+clientForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!currentUser) return;
+
+  const name = clientNameInput.value.trim();
+  const phone = clientPhoneInput.value.trim();
+  const address = clientAddressInput.value.trim();
+  const notes = clientNotesInput.value.trim();
+
+  if (!name) {
+    clientFeedback.textContent = "Informe o nome do cliente ou comércio.";
+    return;
+  }
+
+  btnSaveClient.disabled = true;
+  clientFeedback.textContent = "Salvando cliente...";
+
+  try {
+    const colRef = collection(db, "empresa", "tome", "clientes");
+    if (editingClientId) {
+      await updateDoc(doc(colRef, editingClientId), {
+        name,
+        phone,
+        address,
+        notes,
+        updatedBy: currentProfile ? currentProfile.name : currentUser.email,
+        updatedAt: serverTimestamp()
+      });
+      clientFeedback.textContent = "Cadastro do cliente atualizado!";
+    } else {
+      const docRef = await addDoc(colRef, {
+        name,
+        phone,
+        address,
+        notes,
+        createdBy: currentProfile ? currentProfile.name : currentUser.email,
+        createdAt: serverTimestamp()
+      });
+      clientFeedback.textContent = `Cliente "${name}" salvo e já disponível para seleção nas vendas!`;
+      populateClientSelects(docRef.id);
+    }
+    resetClientForm();
+  } catch (err) {
+    clientFeedback.textContent = "Erro ao salvar cliente: " + (err.code || err.message);
+  } finally {
+    btnSaveClient.disabled = false;
+  }
+});
+
+function renderClientsList() {
+  clientsCountEl.textContent = String(allClients.length);
+  const term = clientSearchInput.value.trim().toLowerCase();
+
+  const filtered = allClients.filter((c) => {
+    if (!term) return true;
+    const hay = `${c.name || ""} ${c.phone || ""} ${c.address || ""} ${c.notes || ""}`.toLowerCase();
+    return hay.includes(term);
+  });
+
+  if (filtered.length === 0) {
+    clientsListEl.innerHTML = `<p class="empty-state">Nenhum cliente cadastrado encontrado.</p>`;
+    return;
+  }
+
+  clientsListEl.innerHTML = filtered
+    .map((c) => {
+      return `
+        <article class="entry-item" data-id="${escapeHTML(c.id)}">
+          <div class="entry-head">
+            <h4 class="entry-title">${escapeHTML(c.name)}</h4>
+            <span class="tag tag-venda">Cadastrado</span>
+          </div>
+          <div class="client-meta">
+            ${c.phone ? `<span>Tel: ${escapeHTML(c.phone)}</span>` : `<span>Sem telefone</span>`}
+            ${c.address ? `<span>Local: ${escapeHTML(c.address)}</span>` : ""}
+          </div>
+          ${c.notes ? `<p class="entry-notes">${escapeHTML(c.notes)}</p>` : ""}
+          <div class="entry-actions">
+            <button class="btn-small confirm-pay" type="button" data-client-action="sell" data-id="${escapeHTML(c.id)}">Lançar Venda ↗</button>
+            <button class="btn-small" type="button" data-client-action="edit" data-id="${escapeHTML(c.id)}">Editar</button>
+            <button class="btn-small delete" type="button" data-client-action="delete" data-id="${escapeHTML(c.id)}">Excluir</button>
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+}
+
+clientsListEl.addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-client-action]");
+  if (!btn || !currentUser) return;
+
+  const action = btn.dataset.clientAction;
+  const id = btn.dataset.id;
+  const client = allClients.find((x) => x.id === id);
+  if (!client) return;
+
+  if (action === "sell") {
+    populateClientSelects(client.id);
+    setFormType("venda");
+    activateSection("caixa");
+  } else if (action === "edit") {
+    editingClientId = client.id;
+    clientFormTitle.textContent = "Editar cliente";
+    btnSaveClient.textContent = "Atualizar cliente ↗";
+    btnCancelClientEdit.hidden = false;
+    clientNameInput.value = client.name || "";
+    clientPhoneInput.value = client.phone || "";
+    clientAddressInput.value = client.address || "";
+    clientNotesInput.value = client.notes || "";
+    clientFeedback.textContent = "";
+    clientForm.scrollIntoView({ behavior: "smooth", block: "start" });
+  } else if (action === "delete") {
+    if (window.confirm(`Excluir o cliente "${client.name}"?`)) {
+      await deleteDoc(doc(db, "empresa", "tome", "clientes", id));
+    }
+  }
+});
+
 // Estimativa e barra de monitoramento do banco de dados
 function estimateDocBytes(obj) {
   const jsonStr = JSON.stringify(obj || {});
   const utf8Bytes = new TextEncoder().encode(jsonStr).length;
-  // Overhead típico de metadados e índices do Firestore por documento
   return utf8Bytes + 96;
 }
 
@@ -458,11 +719,12 @@ function updateStorageMonitor() {
   const capBytes = Number(storageCapSelect.value || 1073741824);
 
   const entriesBytes = allEntries.reduce((acc, item) => acc + estimateDocBytes(item), 0);
+  const clientsBytes = allClients.reduce((acc, item) => acc + estimateDocBytes(item), 0);
   const salesBytes = allSalesItems.reduce((acc, item) => acc + estimateDocBytes(item), 0);
   const adminsBytes = allAdmins.reduce((acc, item) => acc + estimateDocBytes(item), 0);
 
-  const usedBytes = entriesBytes + salesBytes + adminsBytes;
-  const totalDocs = allEntries.length + allSalesItems.length + allAdmins.length;
+  const usedBytes = entriesBytes + clientsBytes + salesBytes + adminsBytes;
+  const totalDocs = allEntries.length + allClients.length + allSalesItems.length + allAdmins.length;
   const pct = capBytes > 0 ? Math.min(100, (usedBytes / capBytes) * 100) : 0;
 
   storagePctEl.textContent = `${pct.toFixed(2).replace(".", ",")}%`;
@@ -479,9 +741,10 @@ function updateStorageMonitor() {
 
   storageBreakdownEl.innerHTML = `
     <span>Documentos: <b>${totalDocs}</b></span>
-    <span>Caixa: <b>${allEntries.length}</b> (${formatBytes(entriesBytes)})</span>
-    <span>Materiais vendidos: <b>${allSalesItems.length}</b> (${formatBytes(salesBytes)})</span>
-    <span>Usuários: <b>${allAdmins.length}</b> (${formatBytes(adminsBytes)})</span>
+    <span>Caixa: <b>${allEntries.length}</b></span>
+    <span>Clientes: <b>${allClients.length}</b></span>
+    <span>Materiais: <b>${allSalesItems.length}</b></span>
+    <span>Usuários: <b>${allAdmins.length}</b></span>
   `;
 }
 
@@ -597,11 +860,12 @@ function renderCaixa() {
 function resetEntryForm() {
   editingId = null;
   formTitle.textContent = "Novo lançamento";
-  btnSaveEntry.textContent = "Salvar anotação ↗";
+  btnSaveEntry.textContent = "Salvar lançamento ↗";
   btnCancelEdit.hidden = true;
   entryAmount.value = "";
   entryDate.value = getTodayISO();
   entryTitle.value = "";
+  entryClientSelect.value = "";
   entryParty.value = "";
   entryNotes.value = "";
   setFormType("venda");
@@ -619,8 +883,22 @@ entryForm.addEventListener("submit", async (e) => {
   const amount = parseBRLAmount(entryAmount.value);
   const date = entryDate.value;
   const title = entryTitle.value.trim();
-  const party = entryParty.value.trim();
   const notes = entryNotes.value.trim();
+
+  let party = "";
+  let clientId = "";
+
+  if (selectedType === "venda" || selectedType === "receber") {
+    clientId = entryClientSelect.value;
+    const foundClient = allClients.find((c) => c.id === clientId);
+    if (!foundClient) {
+      entryFeedback.textContent = "Selecione um cliente cadastrado antes de salvar a venda.";
+      return;
+    }
+    party = foundClient.name;
+  } else {
+    party = entryParty.value.trim();
+  }
 
   if (!Number.isFinite(amount) || amount <= 0) {
     entryFeedback.textContent = "Informe um valor válido maior que zero.";
@@ -643,11 +921,12 @@ entryForm.addEventListener("submit", async (e) => {
         date,
         title,
         party,
+        clientId,
         notes,
         updatedBy: currentProfile ? currentProfile.name : currentUser.email,
         updatedAt: serverTimestamp()
       });
-      entryFeedback.textContent = "Anotação atualizada.";
+      entryFeedback.textContent = "Lançamento atualizado.";
     } else {
       await addDoc(colRef, {
         type: selectedType,
@@ -655,12 +934,13 @@ entryForm.addEventListener("submit", async (e) => {
         date,
         title,
         party,
+        clientId,
         notes,
         authorId: currentUser.uid,
         authorName: currentProfile ? currentProfile.name : currentUser.email,
         createdAt: serverTimestamp()
       });
-      entryFeedback.textContent = "Anotação salva no banco.";
+      entryFeedback.textContent = "Lançamento salvo no banco.";
     }
     resetEntryForm();
   } catch (err) {
@@ -694,13 +974,18 @@ entriesList.addEventListener("click", async (e) => {
   } else if (action === "edit") {
     editingId = item.id;
     formTitle.textContent = "Editar lançamento";
-    btnSaveEntry.textContent = "Atualizar anotação ↗";
+    btnSaveEntry.textContent = "Atualizar lançamento ↗";
     btnCancelEdit.hidden = false;
     setFormType(item.type || "venda");
     entryAmount.value = String(item.amount || "").replace(".", ",");
     entryDate.value = item.date || getTodayISO();
     entryTitle.value = item.title || "";
-    entryParty.value = item.party || "";
+    if (item.type === "venda" || item.type === "receber") {
+      const matched = allClients.find((c) => c.id === item.clientId || c.name === item.party);
+      entryClientSelect.value = matched ? matched.id : "";
+    } else {
+      entryParty.value = item.party || "";
+    }
     entryNotes.value = item.notes || "";
     entryFeedback.textContent = "";
     entryForm.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -736,7 +1021,7 @@ function resetSaleForm() {
   saleItemFormTitle.textContent = "Registrar venda de material";
   btnSaveSaleItem.textContent = "Salvar venda de material ↗";
   btnCancelSaleEdit.hidden = true;
-  saleClientInput.value = "";
+  saleClientSelect.value = "";
   saleMaterialInput.value = "";
   saleQtyInput.value = "";
   saleUnitSelect.value = "pacotes";
@@ -756,7 +1041,8 @@ saleItemForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!currentUser) return;
 
-  const client = saleClientInput.value.trim();
+  const clientId = saleClientSelect.value;
+  const foundClient = allClients.find((c) => c.id === clientId);
   const material = saleMaterialInput.value.trim();
   const qty = parseBRLAmount(saleQtyInput.value);
   const unit = saleUnitSelect.value;
@@ -765,8 +1051,12 @@ saleItemForm.addEventListener("submit", async (e) => {
   const unitCost = parseBRLAmount(saleCostInput.value);
   const notes = saleNotesInput.value.trim();
 
-  if (!client || !material || !date) {
-    saleItemFeedback.textContent = "Preencha o cliente, o material e a data.";
+  if (!foundClient) {
+    saleItemFeedback.textContent = "Selecione um cliente cadastrado.";
+    return;
+  }
+  if (!material || !date) {
+    saleItemFeedback.textContent = "Preencha o material e a data.";
     return;
   }
   if (!Number.isFinite(qty) || qty <= 0) {
@@ -788,7 +1078,8 @@ saleItemForm.addEventListener("submit", async (e) => {
   try {
     const colRef = collection(db, "empresa", "tome", "vendas_materiais");
     const payload = {
-      client,
+      clientId: foundClient.id,
+      client: foundClient.name,
       material,
       qty,
       unit,
@@ -833,13 +1124,11 @@ function renderRelatorioMensal() {
     return hay.includes(term);
   });
 
-  // Totais gerais do período
   let totalQty = 0;
   let totalRev = 0;
   let totalCost = 0;
   let totalProfit = 0;
 
-  // Agrupamento por cliente
   const clientMap = new Map();
 
   filtered.forEach((item) => {
@@ -876,7 +1165,6 @@ function renderRelatorioMensal() {
   repTotalProfit.textContent = formatBRL(totalProfit);
   repTotalProfit.className = totalProfit >= 0 ? "profit-pos" : "profit-neg";
 
-  // Tabela por cliente ordenada pelo maior lucro
   const clientsSorted = [...clientMap.values()].sort((a, b) => b.profit - a.profit);
   if (clientsSorted.length === 0) {
     clientProfitTbody.innerHTML = `<tr><td colspan="6" class="empty-state">Nenhuma venda de material registrada neste período.</td></tr>`;
@@ -899,7 +1187,6 @@ function renderRelatorioMensal() {
       .join("");
   }
 
-  // Lista detalhada de materiais vendidos
   if (filtered.length === 0) {
     salesItemsList.innerHTML = `<p class="empty-state">Nenhum item vendido encontrado para o filtro atual.</p>`;
     return;
@@ -958,7 +1245,8 @@ salesItemsList.addEventListener("click", async (e) => {
     saleItemFormTitle.textContent = "Editar venda de material";
     btnSaveSaleItem.textContent = "Atualizar venda ↗";
     btnCancelSaleEdit.hidden = false;
-    saleClientInput.value = item.client || "";
+    const matched = allClients.find((c) => c.id === item.clientId || c.name === item.client);
+    saleClientSelect.value = matched ? matched.id : "";
     saleMaterialInput.value = item.material || "";
     saleQtyInput.value = String(item.qty ?? "").replace(".", ",");
     saleUnitSelect.value = item.unit || "pacotes";
@@ -1010,13 +1298,11 @@ btnExportReportCsv.addEventListener("click", () => {
         String(rev.toFixed(2)).replace(".", ","),
         String(cost.toFixed(2)).replace(".", ","),
         String(profit.toFixed(2)).replace(".", ","),
-        `"${String(r.notes || "").replace(/"/g, '""').replace(/?
-/g, " ")}"`
+        `"${String(r.notes || "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`
       ].join(";");
     })
   ];
-  const blob = new Blob(["﻿" + lines.join("
-")], { type: "text/csv;charset=utf-8;" });
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -1043,13 +1329,11 @@ btnExportCsv.addEventListener("click", () => {
         `"${String(r.title || "").replace(/"/g, '""')}"`,
         `"${String(r.party || "").replace(/"/g, '""')}"`,
         `"${String(r.authorName || "").replace(/"/g, '""')}"`,
-        `"${String(r.notes || "").replace(/"/g, '""').replace(/?
-/g, " ")}"`
+        `"${String(r.notes || "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`
       ].join(";")
     )
   ];
-  const blob = new Blob(["﻿" + lines.join("
-")], { type: "text/csv;charset=utf-8;" });
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -1089,7 +1373,7 @@ createUserForm.addEventListener("submit", async (e) => {
       createdAt: serverTimestamp()
     });
 
-    createUserFeedback.textContent = `Usuário "${name}" (${email}) criado com sucesso!`;
+    createUserFeedback.textContent = `Usuário "${name}" (${email}) criado com sucesso! Para acessar, selecione "Outro usuário cadastrado (e-mail)" na tela de login.`;
     newUserNameInput.value = "";
     newUserEmailInput.value = "";
     newUserPasswordInput.value = "";
@@ -1126,7 +1410,7 @@ function renderUsersList() {
       name: a.name || key,
       email: a.email,
       role: a.role || "admin_full",
-      source: "Firestore"
+      source: "Cadastrado"
     });
   });
 
@@ -1152,5 +1436,7 @@ function renderUsersList() {
     .join("");
 }
 
+setFormType("venda");
+populateClientSelects();
 updateSalePreview();
 renderUsersList();

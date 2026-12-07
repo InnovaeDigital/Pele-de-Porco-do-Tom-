@@ -893,3 +893,125 @@ input:focus, textarea:focus, select:focus {
     border: 1px solid #000;
   }
 }
+
+
+/* Ajustes Mobile-First e Área Exclusiva de Clientes */
+.btn-inline-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 42px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1.5px dashed var(--ink);
+  border-radius: 6px;
+  background: rgba(243, 174, 67, 0.22);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  transition: background 0.18s ease;
+}
+
+.btn-inline-link:hover {
+  background: var(--gold);
+}
+
+.client-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.88;
+}
+
+@media (max-width: 768px) {
+  .admin-header {
+    padding: 10px 4%;
+    min-height: 68px;
+  }
+
+  .brand {
+    font-size: 24px;
+  }
+
+  .admin-main {
+    padding: 18px 4% 72px;
+  }
+
+  /* Evita zoom automático no iOS/Android ao focar campos */
+  input, textarea, select {
+    font-size: 16px !important;
+    min-height: 48px;
+    padding: 12px 13px;
+  }
+
+  .btn-primary, .btn-outline, .btn-danger-outline {
+    min-height: 48px;
+    font-size: 14px;
+  }
+
+  .btn-small {
+    min-height: 40px;
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  /* Barra de abas mobile em grade 2x2 para acesso fácil com o polegar */
+  .section-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    position: sticky;
+    top: 68px;
+    z-index: 15;
+    background: var(--cream);
+    padding: 8px 0;
+    margin-bottom: 16px;
+  }
+
+  .section-tab {
+    min-height: 46px;
+    padding: 10px 8px;
+    font-size: 12.5px;
+    text-align: center;
+    line-height: 1.25;
+  }
+
+  .type-tabs button {
+    min-height: 44px;
+    font-size: 13px;
+  }
+
+  .filter-pills {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .filter-pills button {
+    min-height: 40px;
+    text-align: center;
+  }
+
+  .period-filter {
+    width: 100%;
+  }
+
+  .period-filter input[type="month"] {
+    flex: 1;
+    min-height: 46px;
+  }
+
+  .header-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .user-pill {
+    flex: 1 1 100%;
+    text-align: center;
+  }
+}

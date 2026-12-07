@@ -23,15 +23,22 @@
     <section class="auth-card" id="auth-view">
       <span class="eyebrow">ACESSO RESTRITO · ADMINISTRADORES</span>
       <h1>Painel<br>do <em>Tomé.</em></h1>
-      <p>Selecione o administrador e digite a senha para acessar o caixa compartilhado (vendas, gastos, margem e pagamentos a receber).</p>
+      <p>Selecione o usuário ou entre com e-mail e senha para acessar o caixa compartilhado, clientes e vendas.</p>
       <form id="login-form">
-        <label for="login-user">Administrador</label>
+        <label for="login-user">Usuário</label>
         <select id="login-user" required>
           <option value="francisco">Francisco Tomé</option>
           <option value="david">David P. Tomé</option>
+          <option value="custom">Outro usuário cadastrado (e-mail)</option>
         </select>
+
+        <div id="custom-email-wrap" hidden>
+          <label for="login-email">E-mail do usuário</label>
+          <input id="login-email" type="email" inputmode="email" autocomplete="username" placeholder="ex: usuario@peledeporco.com.br">
+        </div>
+
         <label for="login-password">Senha</label>
-        <input id="login-password" type="password" inputmode="numeric" autocomplete="current-password" required placeholder="••••">
+        <input id="login-password" type="password" autocomplete="current-password" required placeholder="Digite sua senha">
         <button class="btn-primary" type="submit" id="btn-login">Entrar no painel ↗</button>
         <p class="form-feedback" id="login-error" role="alert"></p>
       </form>
@@ -77,8 +84,8 @@
         <div class="storage-stats" id="storage-breakdown">
           <span>Documentos: 0</span>
           <span>Lançamentos: 0</span>
+          <span>Clientes: 0</span>
           <span>Usuários: 0</span>
-          <span>Tamanho estimado: 0 B</span>
         </div>
       </section>
 
@@ -106,12 +113,13 @@
         </article>
       </div>
 
-      <!-- Abas Internas do Painel -->
-      <div class="section-tabs" role="tablist" aria-label="Seções do painel interno">
-        <button type="button" class="section-tab active" data-section="caixa" aria-selected="true">Caixa e Anotações</button>
-        <button type="button" class="section-tab" data-section="relatorio" aria-selected="false">Material Vendido e Lucro por Cliente</button>
-        <button type="button" class="section-tab" data-section="usuarios" aria-selected="false">Usuários da Área Admin</button>
-      </div>
+      <!-- Abas Internas do Painel (Mobile-First) -->
+      <nav class="section-tabs" role="tablist" aria-label="Seções do painel interno">
+        <button type="button" class="section-tab active" data-section="caixa" aria-selected="true">Caixa e Vendas</button>
+        <button type="button" class="section-tab" data-section="clientes" aria-selected="false">Novo Cliente</button>
+        <button type="button" class="section-tab" data-section="relatorio" aria-selected="false">Material e Lucro</button>
+        <button type="button" class="section-tab" data-section="usuarios" aria-selected="false">Usuários</button>
+      </nav>
 
       <!-- SEÇÃO 1: CAIXA E ANOTAÇÕES -->
       <div class="tab-panel active" id="panel-caixa">
@@ -139,14 +147,26 @@
             <label for="entry-title">Título / Resumo</label>
             <input id="entry-title" type="text" maxlength="120" required placeholder="Ex: 20 pacotes revenda ou óleo/sal">
 
-            <label for="entry-party">Cliente / Comércio / Fornecedor</label>
-            <input id="entry-party" type="text" maxlength="120" placeholder="Opcional — ex: Bar do João">
+            <!-- Seletor exclusivo de clientes quando for Venda ou A Receber -->
+            <div id="entry-client-select-wrap">
+              <label for="entry-client-select">Cliente cadastrado</label>
+              <select id="entry-client-select" required>
+                <option value="">Selecione um cliente cadastrado...</option>
+              </select>
+              <button type="button" class="btn-inline-link" data-goto-section="clientes">+ Cadastrar novo cliente</button>
+            </div>
+
+            <!-- Campo livre apenas quando for Gasto (Fornecedor) -->
+            <div id="entry-supplier-wrap" hidden>
+              <label for="entry-party">Fornecedor / Local do Gasto</label>
+              <input id="entry-party" type="text" maxlength="120" placeholder="Opcional — ex: Atacadão / Açougue">
+            </div>
 
             <label for="entry-notes">Anotações em texto</label>
             <textarea id="entry-notes" rows="3" maxlength="2000" placeholder="Detalhes, vencimento, combinação de entrega, observações..."></textarea>
 
             <div class="form-actions">
-              <button class="btn-primary" type="submit" id="btn-save-entry">Salvar anotação ↗</button>
+              <button class="btn-primary" type="submit" id="btn-save-entry">Salvar lançamento ↗</button>
               <button class="btn-outline" type="button" id="btn-cancel-edit" hidden>Cancelar edição</button>
             </div>
             <p class="form-feedback" id="entry-feedback" aria-live="polite"></p>
@@ -170,16 +190,54 @@
         </div>
       </div>
 
-      <!-- SEÇÃO 2: MATERIAL VENDIDO NO MÊS E LUCRO POR CLIENTE -->
+      <!-- SEÇÃO 2: ÁREA EXCLUSIVA PARA REGISTRAR NOVO CLIENTE -->
+      <div class="tab-panel" id="panel-clientes" hidden>
+        <div class="work-grid">
+          <form class="entry-form" id="client-form">
+            <h3 id="client-form-title">Cadastrar novo cliente</h3>
+            <p class="panel-desc-sm">Registre aqui os clientes e comércios. Depois de salvos, eles aparecerão prontos para seleção na hora de registrar uma venda.</p>
+
+            <label for="client-name">Nome do cliente / comércio</label>
+            <input id="client-name" type="text" maxlength="120" required placeholder="Ex: Bar do João / Distribuidora Central">
+
+            <label for="client-phone">Telefone / WhatsApp</label>
+            <input id="client-phone" type="tel" inputmode="tel" maxlength="40" placeholder="Ex: (61) 99999-9999">
+
+            <label for="client-address">Bairro / Endereço / Ponto de entrega</label>
+            <input id="client-address" type="text" maxlength="160" placeholder="Ex: Parque Industrial - Luziânia">
+
+            <label for="client-notes">Observações do cliente</label>
+            <textarea id="client-notes" rows="2" maxlength="800" placeholder="Ex: Compra toda sexta-feira, paga no Pix..."></textarea>
+
+            <div class="form-actions">
+              <button class="btn-primary" type="submit" id="btn-save-client">Salvar cliente ↗</button>
+              <button class="btn-outline" type="button" id="btn-cancel-client-edit" hidden>Cancelar edição</button>
+            </div>
+            <p class="form-feedback" id="client-feedback" aria-live="polite"></p>
+          </form>
+
+          <div class="entries-panel">
+            <div class="toolbar">
+              <h3>Clientes cadastrados (<span id="clients-count">0</span>)</h3>
+              <input class="search-input" id="client-search-input" type="search" placeholder="Buscar cliente por nome, telefone ou bairro...">
+            </div>
+            <div class="entries-list" id="clients-list">
+              <p class="empty-state">Carregando clientes...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SEÇÃO 3: MATERIAL VENDIDO NO MÊS E LUCRO POR CLIENTE -->
       <div class="tab-panel" id="panel-relatorio" hidden>
         <div class="report-top-bar">
           <div>
             <h3>Material Vendido e Lucro por Cliente</h3>
-            <p class="panel-desc">Registre cada material vendido com quantidade, preço unitário e custo unitário (ou custo total) vinculado ao cliente para apurar o lucro líquido por cliente e gerar o relatório mensal.</p>
+            <p class="panel-desc">Selecione um cliente cadastrado e registre quantidade, preço unitário e custo para apurar o lucro líquido por cliente.</p>
           </div>
           <div class="report-actions">
-            <button class="btn-outline" id="btn-export-report-csv" type="button">Exportar Relatório Mensal CSV ↓</button>
-            <button class="btn-primary btn-inline" id="btn-print-report" type="button">Imprimir / Salvar PDF</button>
+            <button class="btn-outline" id="btn-export-report-csv" type="button">Exportar Relatório CSV ↓</button>
+            <button class="btn-primary btn-inline" id="btn-print-report" type="button">Imprimir / PDF</button>
           </div>
         </div>
 
@@ -206,8 +264,11 @@
           <form class="entry-form" id="sale-item-form">
             <h3 id="sale-item-form-title">Registrar venda de material</h3>
 
-            <label for="sale-client">Cliente / Comércio</label>
-            <input id="sale-client" type="text" maxlength="120" required placeholder="Ex: Bar do João ou Distribuidora Central">
+            <label for="sale-client">Cliente (apenas cadastrados)</label>
+            <select id="sale-client" required>
+              <option value="">Selecione um cliente cadastrado...</option>
+            </select>
+            <button type="button" class="btn-inline-link" data-goto-section="clientes">+ Cadastrar novo cliente</button>
 
             <label for="sale-material">Material / Produto vendido</label>
             <input id="sale-material" type="text" maxlength="120" required placeholder="Ex: Pacote Pele de Porco 100g / Balde 1kg">
@@ -297,7 +358,7 @@
         </div>
       </div>
 
-      <!-- SEÇÃO 3: USUÁRIOS DA ÁREA ADMIN -->
+      <!-- SEÇÃO 4: USUÁRIOS DA ÁREA ADMIN -->
       <div class="tab-panel" id="panel-usuarios" hidden>
         <div class="work-grid">
           <form class="entry-form" id="create-user-form">
@@ -315,8 +376,8 @@
 
             <label for="new-user-role">Nível de permissão</label>
             <select id="new-user-role">
-              <option value="admin_full">Administrador Full (Caixa, Relatórios e Usuários)</option>
-              <option value="operador">Operador (Caixa e Relatório Mensal)</option>
+              <option value="admin_full">Administrador Full (Caixa, Clientes, Relatórios e Usuários)</option>
+              <option value="operador">Operador (Caixa, Clientes e Relatório Mensal)</option>
             </select>
 
             <div class="form-actions">
@@ -327,7 +388,7 @@
 
           <div class="entries-panel">
             <h3>Usuários cadastrados</h3>
-            <p class="panel-desc-sm">Usuários ativos na área interna. Caso o Firebase Auth exija confirmação de login após criar um usuário em navegador estático, você verá o status exato aqui.</p>
+            <p class="panel-desc-sm">Para entrar com um usuário criado aqui, selecione <strong>"Outro usuário cadastrado (e-mail)"</strong> na tela de login e informe o e-mail e a senha.</p>
             <div class="users-list" id="users-list">
               <p class="empty-state">Carregando usuários...</p>
             </div>
