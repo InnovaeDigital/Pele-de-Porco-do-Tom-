@@ -1091,3 +1091,77 @@ footer p, footer > a:nth-child(3) {
   background: #ffffff14;
   border-color: var(--gold);
 }
+
+.customer-items-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.customer-items-header > label {
+  margin-top: 0;
+}
+
+.customer-add-item-btn {
+  background: var(--ink);
+  color: var(--cream);
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.customer-add-item-btn:hover {
+  background: var(--orange);
+  border-color: var(--orange);
+}
+
+.customer-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.customer-item-row {
+  display: grid;
+  grid-template-columns: 1fr 120px 34px;
+  gap: 8px;
+  align-items: center;
+}
+
+.customer-item-row select {
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: 8px;
+  border: 1.5px solid var(--line);
+  background: #fffdf8;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.customer-remove-item-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.customer-remove-item-btn:hover {
+  background: var(--orange);
+  color: var(--cream);
+  border-color: var(--orange);
+}

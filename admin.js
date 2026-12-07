@@ -680,6 +680,7 @@ loginForm.addEventListener("submit", async (e) => {
 
   let emailToAuth = "";
   let passwordToAuth = "";
+  let fallbackPasswords = [];
   let presetProfile = null;
 
   if (selectedKey === "custom") {
@@ -689,6 +690,7 @@ loginForm.addEventListener("submit", async (e) => {
       return;
     }
     passwordToAuth = rawPass;
+    fallbackPasswords = [toFirebasePassword(rawPass)];
   } else {
     presetProfile = ADMIN_PROFILES[selectedKey];
     if (!presetProfile) {
@@ -701,6 +703,7 @@ loginForm.addEventListener("submit", async (e) => {
     }
     emailToAuth = presetProfile.email;
     passwordToAuth = toFirebasePassword(rawPass);
+    fallbackPasswords = [rawPass, `tome_${rawPass}`];
   }
 
   btnLogin.disabled = true;
@@ -708,7 +711,33 @@ loginForm.addEventListener("submit", async (e) => {
   isLoggingIn = true;
 
   try {
-    const credResult = await signInWithEmailAndPassword(auth, emailToAuth, passwordToAuth);
+    let credResult = null;
+    const candidates = [passwordToAuth, ...fallbackPasswords].filter(
+      (v, i, arr) => v && arr.indexOf(v) === i
+    );
+
+    let lastAuthErr = null;
+    for (const pwdCandidate of candidates) {
+      try {
+        credResult = await signInWithEmailAndPassword(auth, emailToAuth, pwdCandidate);
+        lastAuthErr = null;
+        break;
+      } catch (tryErr) {
+        lastAuthErr = tryErr;
+        if (
+          tryErr.code !== "auth/invalid-credential" &&
+          tryErr.code !== "auth/wrong-password" &&
+          tryErr.code !== "auth/invalid-login-credentials"
+        ) {
+          break;
+        }
+      }
+    }
+
+    if (!credResult && lastAuthErr) {
+      throw lastAuthErr;
+    }
+
     const signedEmail = credResult?.user?.email || emailToAuth;
     let profNow = getProfileByEmail(signedEmail);
 
