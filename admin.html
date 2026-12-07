@@ -6,9 +6,27 @@
   <meta name="theme-color" content="#49200f">
   <title>Área Interna | Pele de Porco do Tomé</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2349200f'/%3E%3Crect x='4' y='4' width='56' height='56' rx='10' fill='none' stroke='%23f3ae43' stroke-width='2.5' stroke-dasharray='4 3'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia, serif' font-weight='bold' font-size='36' fill='%23f9e8c6'%3ET%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="admin.css?v=8">
 </head>
 <body>
+  <!-- Animação de Boas-Vindas em Tela Cheia -->
+  <div id="welcome-overlay" aria-hidden="true" style="display:none;position:fixed;inset:0;z-index:2147483647;">
+    <canvas id="welcome-particles"></canvas>
+    <div class="welcome-glow"></div>
+    <div class="welcome-ring"></div>
+    <div class="welcome-content">
+      <div class="welcome-badge">
+        <img src="assets/porquinho-tome.png" alt="Porquinho Tomé">
+      </div>
+      <span class="welcome-eyebrow">ACESSO AUTORIZADO · ÁREA INTERNA</span>
+      <h2 class="welcome-title" id="welcome-username">Bem-vindo!</h2>
+      <p class="welcome-role" id="welcome-role-label">Painel Administrativo · Pele de Porco do Tomé</p>
+      <div class="welcome-progress">
+        <div class="welcome-progress-bar"></div>
+      </div>
+    </div>
+  </div>
+
   <header class="admin-header">
     <a class="brand" href="index.html">TOMÉ<small>ÁREA INTERNA</small></a>
     <div class="header-actions" id="session-bar" hidden>
@@ -398,6 +416,6 @@
     </section>
   </main>
 
-  <script type="module" src="admin.js"></script>
+  <script type="module" src="admin.js?v=8"></script>
 </body>
 </html>

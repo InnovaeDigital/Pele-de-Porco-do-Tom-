@@ -1015,3 +1015,322 @@ input:focus, textarea:focus, select:focus {
     text-align: center;
   }
 }
+
+
+/* =========================================================
+   ANIMAÇÃO DE BOAS-VINDAS EM TELA CHEIA (PÓS-LOGIN)
+   ========================================================= */
+#welcome-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: 2147483647 !important;
+  background: radial-gradient(circle at center, #351609 0%, #170803 75%, #0d0401 100%) !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  align-items: center !important;
+  overflow: hidden !important;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#welcome-overlay.active {
+  display: flex !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: all !important;
+  transition: opacity 0.35s ease;
+}
+
+#welcome-overlay.exit {
+  opacity: 0 !important;
+  transform: scale(1.05);
+  transition: opacity 0.55s ease, transform 0.55s ease !important;
+}
+
+#welcome-particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.welcome-glow {
+  position: absolute;
+  width: 380px;
+  height: 380px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(243, 174, 67, 0.28) 0%, rgba(190, 67, 23, 0.12) 45%, rgba(0, 0, 0, 0) 72%);
+  z-index: 2;
+  transform: scale(0.4);
+  opacity: 0;
+}
+
+#welcome-overlay.active .welcome-glow {
+  animation: welcomePulseGlow 2.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.welcome-ring {
+  position: absolute;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(243, 174, 67, 0.45);
+  z-index: 2;
+  opacity: 0;
+  transform: scale(0.6) rotate(0deg);
+}
+
+#welcome-overlay.active .welcome-ring {
+  animation: welcomeSpinRing 3.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.welcome-content {
+  position: relative;
+  z-index: 3;
+  text-align: center;
+  padding: 24px;
+  max-width: 680px;
+}
+
+.welcome-badge {
+  width: 118px;
+  height: 118px;
+  margin: 0 auto 20px;
+  border-radius: 50%;
+  padding: 8px;
+  background: radial-gradient(circle at 30% 30%, #fff5df, #f9e8c6);
+  border: 3px solid var(--gold);
+  box-shadow: 0 0 0 6px rgba(243, 174, 67, 0.18), 0 18px 42px rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: translateY(28px) scale(0.72) rotate(-8deg);
+}
+
+#welcome-overlay.active .welcome-badge {
+  animation: welcomeBadgeReveal 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.15s forwards;
+}
+
+.welcome-badge img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
+}
+
+.welcome-eyebrow {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 3.5px;
+  color: var(--gold);
+  margin-bottom: 10px;
+  opacity: 0;
+  transform: translateY(14px);
+}
+
+#welcome-overlay.active .welcome-eyebrow {
+  animation: welcomeTextReveal 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.38s forwards;
+}
+
+.welcome-title {
+  font-family: 'Rye', Georgia, serif;
+  font-size: clamp(32px, 5.5vw, 56px);
+  line-height: 1.08;
+  letter-spacing: -1.5px;
+  color: var(--cream);
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
+  margin: 0;
+  opacity: 0;
+  transform: translateY(18px);
+}
+
+#welcome-overlay.active .welcome-title {
+  animation: welcomeTextReveal 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.55s forwards;
+}
+
+.welcome-role {
+  margin: 12px 0 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: rgba(249, 232, 198, 0.82);
+  opacity: 0;
+  transform: translateY(14px);
+}
+
+#welcome-overlay.active .welcome-role {
+  animation: welcomeTextReveal 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.72s forwards;
+}
+
+.welcome-progress {
+  width: 240px;
+  height: 4px;
+  margin: 26px auto 0;
+  border-radius: 999px;
+  background: rgba(249, 232, 198, 0.16);
+  overflow: hidden;
+  opacity: 0;
+}
+
+#welcome-overlay.active .welcome-progress {
+  animation: welcomeFadeIn 0.35s ease 0.8s forwards;
+}
+
+.welcome-progress-bar {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--orange), var(--gold), #fff5df);
+  box-shadow: 0 0 14px rgba(243, 174, 67, 0.85);
+}
+
+#welcome-overlay.active .welcome-progress-bar {
+  animation: welcomeLoadBar 2.1s cubic-bezier(0.4, 0, 0.2, 1) 0.85s forwards;
+}
+
+@keyframes welcomePulseGlow {
+  0% { transform: scale(0.4); opacity: 0; }
+  55% { transform: scale(1.25); opacity: 1; }
+  100% { transform: scale(1.55); opacity: 0.55; }
+}
+
+@keyframes welcomeSpinRing {
+  0% { opacity: 0; transform: scale(0.6) rotate(0deg); }
+  25% { opacity: 0.75; }
+  100% { opacity: 0.25; transform: scale(1.65) rotate(75deg); }
+}
+
+@keyframes welcomeBadgeReveal {
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes welcomeTextReveal {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes welcomeFadeIn {
+  to { opacity: 1; }
+}
+
+@keyframes welcomeLoadBar {
+  to { width: 100%; }
+}
+
+
+/* =========================================================
+   VERSÃO MOBILE SIMPLIFICADA (SEM CONFLITO VISUAL)
+   ========================================================= */
+@media (max-width: 768px) {
+  /* Esconde indicador técnico de armazenamento no celular para evitar confusão */
+  .storage-panel {
+    display: none !important;
+  }
+
+  /* Cabeçalho limpo e direto */
+  .admin-header {
+    position: static;
+    padding: 12px 4%;
+    min-height: auto;
+    gap: 10px;
+  }
+
+  .header-actions {
+    gap: 8px;
+  }
+
+  #btn-export-csv {
+    display: none;
+  }
+
+  .user-pill {
+    flex: 1 1 auto;
+    text-align: left;
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+
+  #btn-logout {
+    min-height: 38px;
+    padding: 6px 12px;
+  }
+
+  /* Abas sem sticky sobreposto */
+  .section-tabs {
+    position: static;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 0;
+    margin-bottom: 18px;
+    background: transparent;
+  }
+
+  .section-tab {
+    min-height: 48px;
+    padding: 10px 8px;
+    font-size: 13px;
+    border-radius: 8px;
+    box-shadow: 2px 2px 0 var(--ink);
+  }
+
+  /* Cards de resumo mais compactos e legíveis */
+  .kpi-grid {
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .kpi-card {
+    padding: 14px;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+
+  .kpi-value {
+    font-size: 20px;
+    margin: 6px 0 3px;
+  }
+
+  /* Animação de boas-vindas simplificada no mobile */
+  .welcome-ring {
+    display: none !important;
+  }
+
+  .welcome-glow {
+    width: 240px;
+    height: 240px;
+  }
+
+  .welcome-badge {
+    width: 96px;
+    height: 96px;
+    margin-bottom: 14px;
+  }
+
+  .welcome-eyebrow {
+    font-size: 10px;
+    letter-spacing: 2px;
+  }
+
+  .welcome-title {
+    font-size: 28px;
+    letter-spacing: -0.5px;
+  }
+
+  .welcome-role {
+    font-size: 13px;
+  }
+
+  .welcome-progress {
+    width: 180px;
+    margin-top: 20px;
+  }
+}

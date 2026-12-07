@@ -336,6 +336,119 @@ loginUser.addEventListener("change", () => {
   loginError.textContent = "";
 });
 
+
+// Animação de Boas-Vindas em Tela Cheia ao Logar
+let isLoggingIn = false;
+let welcomeParticlesRaf = null;
+let welcomeHideTimer = null;
+let welcomeExitTimer = null;
+
+function dismissWelcomeAnimation() {
+  const overlay = document.getElementById("welcome-overlay");
+  if (!overlay) return;
+  clearTimeout(welcomeHideTimer);
+  clearTimeout(welcomeExitTimer);
+  overlay.classList.add("exit");
+  overlay.style.opacity = "0";
+  welcomeExitTimer = setTimeout(() => {
+    overlay.classList.remove("active", "exit");
+    overlay.style.display = "none";
+    overlay.style.visibility = "hidden";
+    overlay.setAttribute("aria-hidden", "true");
+    if (welcomeParticlesRaf) {
+      cancelAnimationFrame(welcomeParticlesRaf);
+      welcomeParticlesRaf = null;
+    }
+  }, 550);
+}
+
+function playWelcomeAnimation(userName, roleLabel) {
+  const overlay = document.getElementById("welcome-overlay");
+  const titleEl = document.getElementById("welcome-username");
+  const roleEl = document.getElementById("welcome-role-label");
+  if (!overlay || !titleEl) return;
+
+  clearTimeout(welcomeHideTimer);
+  clearTimeout(welcomeExitTimer);
+
+  const hour = new Date().getHours();
+  let greeting = "Bem-vindo";
+  if (hour >= 5 && hour < 12) greeting = "Bom dia";
+  else if (hour >= 12 && hour < 18) greeting = "Boa tarde";
+  else greeting = "Boa noite";
+
+  const nameClean = String(userName || "Administrador").trim();
+  titleEl.textContent = `${greeting}, ${nameClean}!`;
+  if (roleEl) {
+    roleEl.textContent = `Painel do Tomé · ${roleLabel || "Administrador"}`;
+  }
+
+  overlay.classList.remove("exit", "active");
+  overlay.style.display = "flex";
+  overlay.style.visibility = "visible";
+  overlay.style.opacity = "1";
+  overlay.style.pointerEvents = "all";
+  overlay.setAttribute("aria-hidden", "false");
+  void overlay.offsetWidth;
+
+  startWelcomeParticles();
+  overlay.classList.add("active");
+
+  welcomeHideTimer = setTimeout(() => {
+    dismissWelcomeAnimation();
+  }, 2900);
+}
+
+const initOverlayEl = document.getElementById("welcome-overlay");
+if (initOverlayEl) {
+  initOverlayEl.addEventListener("click", dismissWelcomeAnimation);
+}
+
+function startWelcomeParticles() {
+  const canvas = document.getElementById("welcome-particles");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  const colors = [
+    "rgba(243, 174, 67, ", // gold
+    "rgba(249, 232, 198, ", // cream
+    "rgba(190, 67, 23, "    // orange
+  ];
+
+  const particles = Array.from({ length: 65 }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    size: Math.random() * 3.2 + 0.8,
+    speedY: -(Math.random() * 1.4 + 0.35),
+    speedX: (Math.random() - 0.5) * 0.75,
+    alpha: Math.random() * 0.75 + 0.2,
+    color: colors[Math.floor(Math.random() * colors.length)]
+  }));
+
+  if (welcomeParticlesRaf) cancelAnimationFrame(welcomeParticlesRaf);
+
+  function render() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const p of particles) {
+      p.y += p.speedY;
+      p.x += p.speedX;
+      if (p.y < -10) {
+        p.y = canvas.height + 10;
+        p.x = Math.random() * canvas.width;
+      }
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fillStyle = `${p.color}${p.alpha})`;
+      ctx.fill();
+    }
+    welcomeParticlesRaf = requestAnimationFrame(render);
+  }
+
+  render();
+}
+
 // Login / Logout
 loginForm.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -376,10 +489,19 @@ loginForm.addEventListener("submit", async (e) => {
 
   btnLogin.disabled = true;
   btnLogin.textContent = "Entrando...";
+  isLoggingIn = true;
 
   try {
-    await signInWithEmailAndPassword(auth, emailToAuth, passwordToAuth);
+    const credResult = await signInWithEmailAndPassword(auth, emailToAuth, passwordToAuth);
+    const signedEmail = credResult?.user?.email || emailToAuth;
+    const profNow = getProfileByEmail(signedEmail) || {
+      name: credResult?.user?.displayName || signedEmail,
+      role: "admin_full"
+    };
+    const roleTxt = profNow.role === "operador" ? "Operador" : "Admin Full";
+    playWelcomeAnimation(profNow.name, roleTxt);
   } catch (err) {
+    isLoggingIn = false;
     if (
       presetProfile &&
       (err.code === "auth/user-not-found" ||
@@ -389,6 +511,7 @@ loginForm.addEventListener("submit", async (e) => {
       try {
         const cred = await createUserWithEmailAndPassword(auth, emailToAuth, passwordToAuth);
         await updateProfile(cred.user, { displayName: presetProfile.name });
+        playWelcomeAnimation(presetProfile.name, "Admin Full");
       } catch (createErr) {
         loginError.textContent =
           "Não foi possível autenticar (" + (createErr.code || "erro") + "). Verifique o Firebase Auth.";
@@ -437,6 +560,10 @@ onAuthStateChanged(auth, async (user) => {
     sessionBar.hidden = false;
     const roleLabel = currentProfile.role === "operador" ? "Operador" : "Admin Full";
     userEmailEl.textContent = `${currentProfile.name} · ${roleLabel}`;
+
+    if (isLoggingIn) {
+      isLoggingIn = false;
+    }
 
     try {
       await setDoc(
