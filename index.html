@@ -1,77 +1,165 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Clientes e Vendas - Mobile</title>
-  <link rel="stylesheet" href="style.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#49200f">
+  <meta name="description" content="Pele de Porco do Tomé. Pedidos, encomendas e cotação para seu comércio pelo WhatsApp.">
+  <title>Pele de Porco do Tomé | Peça já o seu!</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2349200f'/%3E%3Crect x='4' y='4' width='56' height='56' rx='10' fill='none' stroke='%23f3ae43' stroke-width='2.5' stroke-dasharray='4 3'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia, serif' font-weight='bold' font-size='36' fill='%23f9e8c6'%3ET%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="app">
-    <div class="tabs">
-      <button class="tab-btn active" id="tab-venda" onclick="switchTab('venda')">Registrar Venda</button>
-      <button class="tab-btn" id="tab-cliente" onclick="switchTab('cliente')">Novo Cliente</button>
+  <div class="progress"></div>
+  <header>
+    <a class="brand" href="#inicio">TOMÉ<small>PELE DE PORCO</small></a>
+    <nav>
+      <a href="#sabor">O sabor</a>
+      <a href="#revenda">Para seu comércio</a>
+      <a class="pill" href="#pedidos">Peça o seu ↗</a>
+      <a class="pill admin-pill" href="admin.html">Área interna 🔒</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" id="inicio">
+      <div>
+        <span class="eyebrow">CHEGOU A HORA DO PETISCO</span>
+        <h1>Abriu.<br>Provou.<br><em>Crocou!</em></h1>
+        <p>Aquela pausa pede um petisco à altura.<br>Vai de <b>Pele de Porco do Tomé.</b></p>
+        <a class="button" href="#pedidos">Pedidos e cotação para seu comércio <b>↗</b></a>
+        <a class="text-link" href="#sabor">Conheça esse sabor ↓</a>
+      </div>
+      <div class="art">
+        <div class="orbit"></div>
+        <span class="label">É DO TOMÉ.<br>PODE CHEGAR!</span>
+        <div class="hero-character">
+          <img class="tome-character pig-illustration" src="assets/porquinho-tome.png" width="1024" height="1024" alt="Porquinho Tomé em estilo rústico segurando um pote de pele de porco frita">
+        </div>
+        <a class="stamp" href="#pedidos" aria-label="Peça já o seu">PEÇA JÁ<br><b>O SEU!</b><span>✦ ✦ ✦</span></a>
+        <span class="spark" aria-hidden="true">✳</span>
+      </div>
+      <div class="hero-bottom">
+        <span>PELE DE PORCO DO TOMÉ</span>
+        <span>ROLE PARA DAR ÁGUA NA BOCA ↓</span>
+      </div>
+    </section>
+
+    <div class="marquee" aria-hidden="true">
+      <div>É HORA DO PETISCO ✦ PELE DE PORCO DO TOMÉ ✦ PEÇA JÁ O SEU ✦ É HORA DO PETISCO ✦ PELE DE PORCO DO TOMÉ ✦ PEÇA JÁ O SEU ✦ </div>
     </div>
 
-    <!-- ÁREA EXCLUSIVA: REGISTRAR VENDA -->
-    <section class="panel active" id="panel-venda">
-      <h2>Nova Venda</h2>
-      <form id="form-venda">
-        <div class="field">
-          <label for="select-cliente">Cliente (apenas cadastrados)</label>
-          <select id="select-cliente" required>
-            <option value="">Selecione um cliente...</option>
-          </select>
-          <button type="button" class="btn-secondary" onclick="switchTab('cliente')">
-            + Ir para área de Novo Cliente
-          </button>
+    <section class="section flavor" id="sabor">
+      <div class="reveal mascot-area">
+        <div class="mascot">
+          <img class="tome-character pig-illustration" src="assets/porquinho-tome.png" width="1024" height="1024" alt="Detalhe crocante da Pele de Porco do Tomé">
         </div>
-
-        <div class="field">
-          <label for="descricao-venda">Produto / Serviço</label>
-          <input type="text" id="descricao-venda" placeholder="Ex.: Identidade Visual / Pacote" required />
+        <button class="hello" type="button">Dê um oi pro Tomé! ↗</button>
+        <div class="bubble" aria-live="polite">Opa! Bora de petisco? ✦</div>
+      </div>
+      <div class="reveal">
+        <span class="eyebrow">O MASCOTE JÁ DEU A DICA</span>
+        <h2>Tem encontro.<br>Tem conversa.<br><em>Aqui tem Tomé!</em></h2>
+        <p>Do petisco de hoje à encomenda para compartilhar, o próximo passo é simples: chamar no WhatsApp e combinar seu pedido.</p>
+        <div class="detail">
+          <span class="badge-num">01</span>
+          <p><b>Para a sua pausa</b><br>Peça o seu e combine os detalhes.</p>
+          <span class="star-icon">✦</span>
         </div>
-
-        <div class="field">
-          <label for="valor-venda">Valor (R$)</label>
-          <input type="number" id="valor-venda" step="0.01" min="0" inputmode="decimal" placeholder="0,00" required />
+        <div class="detail">
+          <span class="badge-num">02</span>
+          <p><b>Para reunir a turma</b><br>Fale com a gente sobre sua encomenda.</p>
+          <span class="star-icon">✦</span>
         </div>
-
-        <button type="submit" class="btn-primary">Confirmar Venda</button>
-        <div class="feedback" id="feedback-venda"></div>
-      </form>
-
-      <div class="list">
-        <label>Vendas recentes</label>
-        <div id="lista-vendas"></div>
       </div>
     </section>
 
-    <!-- ÁREA EXCLUSIVA: NOVO CLIENTE -->
-    <section class="panel" id="panel-cliente">
-      <h2>Cadastrar Novo Cliente</h2>
-      <form id="form-cliente">
-        <div class="field">
-          <label for="nome-cliente">Nome do Cliente</label>
-          <input type="text" id="nome-cliente" placeholder="Ex.: João Silva" required />
-        </div>
-
-        <div class="field">
-          <label for="telefone-cliente">Telefone / WhatsApp</label>
-          <input type="tel" id="telefone-cliente" inputmode="tel" placeholder="(61) 99999-9999" />
-        </div>
-
-        <button type="submit" class="btn-primary">Salvar Cliente</button>
-        <div class="feedback" id="feedback-cliente"></div>
-      </form>
-
-      <div class="list">
-        <label>Clientes cadastrados</label>
-        <div id="lista-clientes"></div>
+    <section class="section reseller" id="revenda">
+      <div class="reveal">
+        <span class="eyebrow">DO TOMÉ PARA O SEU BALCÃO</span>
+        <h2>Seu comércio<br>também pode ter<br><em>esse sabor.</em></h2>
       </div>
+      <div class="reveal">
+        <p>Quer vender Pele de Porco do Tomé no seu estabelecimento? Conte um pouco sobre o seu comércio e solicite uma cotação pelo WhatsApp.</p>
+        <ol>
+          <li>Informe seu tipo de comércio.</li>
+          <li>Diga a quantidade desejada.</li>
+          <li>Consulte valores e condições diretamente.</li>
+        </ol>
+        <a class="button cream" href="#pedidos" id="resell">Quero vender no meu comércio ↗</a>
+        <small>Valores, disponibilidade e entrega a combinar no atendimento.</small>
+      </div>
+      <span class="giant" aria-hidden="true">✳</span>
     </section>
-  </div>
 
+    <section class="section order" id="pedidos">
+      <div class="reveal">
+        <span class="eyebrow">VAMOS COMBINAR?</span>
+        <h2>Seu próximo<br>petisco começa<br><em>com um oi.</em></h2>
+        <p>Pedidos, encomendas e cotação para revenda.<br>Escolha uma opção e fale com a gente.</p>
+        <a class="phone" href="https://wa.me/5561985214030" target="_blank" rel="noopener">(61) 98521-4030 ↗</a>
+        <p class="aside">
+          <svg class="snout-icon" width="32" height="22" viewBox="0 0 36 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect x="1.5" y="1.5" width="33" height="21" rx="10.5" fill="#f3ae43" stroke="#49200f" stroke-width="2.5"/>
+            <ellipse cx="12.5" cy="12" rx="3" ry="4.5" fill="#49200f"/>
+            <ellipse cx="23.5" cy="12" rx="3" ry="4.5" fill="#49200f"/>
+          </svg>
+          <span>Te espero no WhatsApp!</span>
+        </p>
+      </div>
+      <form class="reveal">
+        <h3>O que você tem em mente?</h3>
+        <div class="tabs" role="group" aria-label="Tipo de atendimento">
+          <button type="button" data-kind="pedido" class="active" aria-pressed="true">Quero pedir</button>
+          <button type="button" data-kind="revenda" aria-pressed="false">Quero revender</button>
+        </div>
+        <label for="name">Seu nome</label>
+        <input id="name" placeholder="Como podemos chamar você?" maxlength="80">
+        <div id="store-wrap" hidden>
+          <label for="store">Seu comércio</label>
+          <input id="store" placeholder="Nome ou tipo do estabelecimento" maxlength="120">
+        </div>
+        <label for="details">Conte o que precisa</label>
+        <textarea id="details" placeholder="Quantidade, encomenda ou dúvidas..." rows="3" maxlength="1000"></textarea>
+        <button class="button" type="submit">Continuar no WhatsApp ↗</button>
+        <small>Você poderá revisar a mensagem antes de enviar.</small>
+      </form>
+    </section>
+
+    <section class="section faq reveal">
+      <span class="eyebrow">ANTES DE CHAMAR</span>
+      <h2>Tá com alguma <em>dúvida?</em></h2>
+      <details>
+        <summary>Como faço um pedido?</summary>
+        <p>Use o botão de pedidos ou preencha o formulário. A conversa continua no WhatsApp para combinar os detalhes.</p>
+      </details>
+      <details>
+        <summary>Posso comprar para revender?</summary>
+        <p>Solicite uma cotação informando seu comércio e a quantidade desejada. Valores e condições são combinados no atendimento.</p>
+      </details>
+      <details>
+        <summary>Como consultar valores e entrega?</summary>
+        <p>Entre em contato pelo (61) 98521-4030 para consultar preços, disponibilidade, formas de pagamento e possibilidades de entrega.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer>
+    <a class="brand" href="#inicio">TOMÉ<small>PELE DE PORCO</small></a>
+    <p>Peça já o seu!<br><a href="https://wa.me/5561985214030" target="_blank" rel="noopener">Pedidos e encomendas · (61) 98521-4030 ↗</a></p>
+    <div class="footer-links"><a href="admin.html" class="footer-admin-link">Área interna 🔒</a><a href="#inicio">Voltar ao topo ↑</a></div>
+    <div class="agency-footer">
+      <a class="agency-credit" href="https://www.instagram.com/innovaedigital.midia/?hl=pt-br" target="_blank" rel="noopener noreferrer">
+        <img src="assets/innovae-digital.png" width="2048" height="715" loading="lazy" alt="Agência Innovae Digital">
+        <span>Site produzido por: <strong>David P. Tomé</strong><br>Proprietário da Agência Innovae Digital <span aria-hidden="true">↗</span></span>
+      </a>
+      <a class="agency-whatsapp" href="https://wa.me/5561933004316?text=Ol%C3%A1%21%20Quero%20solicitar%20um%20site%20com%20a%20Innovae%20Digital." target="_blank" rel="noopener noreferrer">
+        Solicite seu Site com a Innovae Digital <span>(clique aqui) ↗</span>
+      </a>
+    </div>
+  </footer>
+
+  <a class="floating" href="#pedidos">↗ Pedidos e cotação</a>
   <script src="app.js"></script>
 </body>
 </html>

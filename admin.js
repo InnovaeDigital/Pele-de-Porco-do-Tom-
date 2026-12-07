@@ -1,4 +1,4 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
 import {
   getAuth,
   onAuthStateChanged,
@@ -16,7 +16,6 @@ import {
   doc,
   setDoc,
   query,
-  orderBy,
   onSnapshot,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
@@ -31,7 +30,7 @@ const firebaseConfig = {
   measurementId: "G-PQ2W0L2HP1"
 };
 
-// Administradores Full cadastrados (ambos compartilham o mesmo caixa da empresa)
+// Administradores padrão cadastrados
 const ADMIN_PROFILES = {
   francisco: {
     id: "francisco",
@@ -49,15 +48,21 @@ const ADMIN_PROFILES = {
   }
 };
 
-// Firebase exige mínimo de 6 caracteres na senha interna;
-// este prefixo permite digitar apenas os 4 dígitos ("8521" ou "3103") no login.
 function toFirebasePassword(pin) {
-  return `tome_${String(pin || "").trim()}`;
+  const cleaned = String(pin || "").trim();
+  if (cleaned === "8521" || cleaned === "3103") return `tome_${cleaned}`;
+  return cleaned;
 }
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+
+// Instância secundária para criar novos usuários sem derrubar a sessão do admin atual
+const secondaryApp =
+  getApps().find((a) => a.name === "SecondaryUserCreator") ||
+  initializeApp(firebaseConfig, "SecondaryUserCreator");
+const secondaryAuth = getAuth(secondaryApp);
 
 // Elementos DOM
 const authView = document.querySelector("#auth-view");
@@ -72,6 +77,15 @@ const loginError = document.querySelector("#login-error");
 const btnLogin = document.querySelector("#btn-login");
 const btnLogout = document.querySelector("#btn-logout");
 
+// Monitoramento de armazenamento
+const storageDetailEl = document.querySelector("#storage-detail");
+const storagePctEl = document.querySelector("#storage-pct");
+const storageCapSelect = document.querySelector("#storage-cap-select");
+const storageBarFill = document.querySelector("#storage-bar-fill");
+const storageProgressbar = document.querySelector("#storage-progressbar");
+const storageBreakdownEl = document.querySelector("#storage-breakdown");
+
+// Caixa e lançamentos
 const entryForm = document.querySelector("#entry-form");
 const formTitle = document.querySelector("#form-title");
 const entryAmount = document.querySelector("#entry-amount");
@@ -98,13 +112,56 @@ const kpiMargemPct = document.querySelector("#kpi-margem-pct");
 const kpiReceber = document.querySelector("#kpi-receber");
 const kpiReceberCount = document.querySelector("#kpi-receber-count");
 
+// Relatório mensal de material vendido e lucro por cliente
+const saleItemForm = document.querySelector("#sale-item-form");
+const saleItemFormTitle = document.querySelector("#sale-item-form-title");
+const saleClientInput = document.querySelector("#sale-client");
+const saleMaterialInput = document.querySelector("#sale-material");
+const saleQtyInput = document.querySelector("#sale-qty");
+const saleUnitSelect = document.querySelector("#sale-unit");
+const saleDateInput = document.querySelector("#sale-date");
+const salePriceInput = document.querySelector("#sale-price");
+const saleCostInput = document.querySelector("#sale-cost");
+const saleNotesInput = document.querySelector("#sale-notes");
+const salePreviewEl = document.querySelector("#sale-preview");
+const saleItemFeedback = document.querySelector("#sale-item-feedback");
+const btnSaveSaleItem = document.querySelector("#btn-save-sale-item");
+const btnCancelSaleEdit = document.querySelector("#btn-cancel-sale-edit");
+const clientProfitTbody = document.querySelector("#client-profit-tbody");
+const salesItemsList = document.querySelector("#sales-items-list");
+const reportSearchInput = document.querySelector("#report-search-input");
+const btnExportReportCsv = document.querySelector("#btn-export-report-csv");
+const btnPrintReport = document.querySelector("#btn-print-report");
+
+const repTotalQty = document.querySelector("#rep-total-qty");
+const repTotalRev = document.querySelector("#rep-total-rev");
+const repTotalCost = document.querySelector("#rep-total-cost");
+const repTotalProfit = document.querySelector("#rep-total-profit");
+
+// Usuários admin
+const createUserForm = document.querySelector("#create-user-form");
+const newUserNameInput = document.querySelector("#new-user-name");
+const newUserEmailInput = document.querySelector("#new-user-email");
+const newUserPasswordInput = document.querySelector("#new-user-password");
+const newUserRoleSelect = document.querySelector("#new-user-role");
+const createUserFeedback = document.querySelector("#create-user-feedback");
+const btnCreateUser = document.querySelector("#btn-create-user");
+const usersListEl = document.querySelector("#users-list");
+
 let currentUser = null;
 let currentProfile = null;
-let unsubscribeEntries = null;
+let unsubEntries = null;
+let unsubSalesItems = null;
+let unsubUsers = null;
+
 let allEntries = [];
+let allSalesItems = [];
+let allAdmins = [];
+
 let selectedType = "venda";
 let activeFilter = "todos";
 let editingId = null;
+let editingSaleId = null;
 
 function getTodayISO() {
   const now = new Date();
@@ -112,7 +169,9 @@ function getTodayISO() {
   const local = new Date(now.getTime() - offset * 60000);
   return local.toISOString().slice(0, 10);
 }
+
 entryDate.value = getTodayISO();
+saleDateInput.value = getTodayISO();
 
 function formatBRL(value) {
   return Number(value || 0).toLocaleString("pt-BR", {
@@ -121,8 +180,23 @@ function formatBRL(value) {
   });
 }
 
+function formatBytes(bytes) {
+  const b = Number(bytes || 0);
+  if (b < 1024) return `${b} B`;
+  if (b < 1024 * 1024) return `${(b / 1024).toFixed(2).replace(".", ",")} KB`;
+  if (b < 1024 * 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(2).replace(".", ",")} MB`;
+  return `${(b / (1024 * 1024 * 1024)).toFixed(2).replace(".", ",")} GiB`;
+}
+
+function formatNumberBR(num, decimals = 2) {
+  return Number(num || 0).toLocaleString("pt-BR", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals
+  });
+}
+
 function parseBRLAmount(raw) {
-  if (!raw) return NaN;
+  if (!raw && raw !== 0) return NaN;
   const cleaned = String(raw)
     .trim()
     .replace(/R\$/gi, "")
@@ -141,9 +215,37 @@ function escapeHTML(str) {
 }
 
 function getProfileByEmail(email) {
-  return Object.values(ADMIN_PROFILES).find((p) => p.email === email) || null;
+  const normalized = String(email || "").toLowerCase();
+  const preset = Object.values(ADMIN_PROFILES).find((p) => p.email.toLowerCase() === normalized);
+  if (preset) return preset;
+  const docAdmin = allAdmins.find((a) => String(a.email || "").toLowerCase() === normalized);
+  if (docAdmin) {
+    return {
+      id: docAdmin.id,
+      name: docAdmin.name || docAdmin.email,
+      email: docAdmin.email,
+      role: docAdmin.role || "admin_full"
+    };
+  }
+  return null;
 }
 
+// Alternância de abas internas
+document.querySelectorAll(".section-tab").forEach((tabBtn) => {
+  tabBtn.addEventListener("click", () => {
+    const target = tabBtn.dataset.section;
+    document.querySelectorAll(".section-tab").forEach((b) => {
+      const isAct = b.dataset.section === target;
+      b.classList.toggle("active", isAct);
+      b.setAttribute("aria-selected", String(isAct));
+    });
+    document.querySelectorAll(".tab-panel").forEach((panel) => {
+      panel.hidden = panel.id !== `panel-${target}`;
+    });
+  });
+});
+
+// Tipo de lançamento do caixa
 function setFormType(type) {
   selectedType = type;
   document.querySelectorAll(".type-tabs button").forEach((btn) => {
@@ -163,18 +265,24 @@ document.querySelectorAll(".filter-pills button").forEach((btn) => {
     document.querySelectorAll(".filter-pills button").forEach((b) => {
       b.classList.toggle("active", b.dataset.filter === activeFilter);
     });
-    renderAll();
+    renderCaixa();
   });
 });
 
-searchInput.addEventListener("input", renderAll);
-monthFilter.addEventListener("change", renderAll);
+searchInput.addEventListener("input", renderCaixa);
+reportSearchInput.addEventListener("input", renderRelatorioMensal);
+monthFilter.addEventListener("change", () => {
+  renderCaixa();
+  renderRelatorioMensal();
+});
 btnClearMonth.addEventListener("click", () => {
   monthFilter.value = "";
-  renderAll();
+  renderCaixa();
+  renderRelatorioMensal();
 });
+storageCapSelect.addEventListener("change", updateStorageMonitor);
 
-// Popula a caixa de seleção com os administradores
+// Popula o seletor de administradores
 loginUser.innerHTML = Object.values(ADMIN_PROFILES)
   .map((p) => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)}</option>`)
   .join("");
@@ -205,7 +313,6 @@ loginForm.addEventListener("submit", async (e) => {
   try {
     await signInWithEmailAndPassword(auth, profile.email, fbPassword);
   } catch (err) {
-    // Se a conta ainda não existir no Firebase Auth, cria automaticamente no primeiro acesso
     if (
       err.code === "auth/user-not-found" ||
       err.code === "auth/invalid-credential" ||
@@ -233,10 +340,12 @@ btnLogout.addEventListener("click", async () => {
 
 onAuthStateChanged(auth, async (user) => {
   currentUser = user;
-  if (unsubscribeEntries) {
-    unsubscribeEntries();
-    unsubscribeEntries = null;
-  }
+  [unsubEntries, unsubSalesItems, unsubUsers].forEach((fn) => {
+    if (typeof fn === "function") fn();
+  });
+  unsubEntries = null;
+  unsubSalesItems = null;
+  unsubUsers = null;
 
   if (user) {
     currentProfile = getProfileByEmail(user.email) || {
@@ -248,25 +357,23 @@ onAuthStateChanged(auth, async (user) => {
     authView.hidden = true;
     dashboardView.hidden = false;
     sessionBar.hidden = false;
-    userEmailEl.textContent = `${currentProfile.name} · Admin Full`;
+    const roleLabel = currentProfile.role === "operador" ? "Operador" : "Admin Full";
+    userEmailEl.textContent = `${currentProfile.name} · ${roleLabel}`;
 
-    // Registra/atualiza o perfil de administrador full no Firestore
     try {
       await setDoc(
         doc(db, "empresa", "tome", "admins", user.uid),
         {
           name: currentProfile.name,
           email: currentProfile.email,
-          role: "admin_full",
+          role: currentProfile.role || "admin_full",
           lastAccess: serverTimestamp()
         },
         { merge: true }
       );
-    } catch (_) {
-      // Ignora caso as regras restrinjam apenas à coleção de lançamentos
-    }
+    } catch (_) {}
 
-    subscribeEntries();
+    subscribeAllCollections();
   } else {
     currentProfile = null;
     authView.hidden = false;
@@ -274,10 +381,11 @@ onAuthStateChanged(auth, async (user) => {
     sessionBar.hidden = true;
     loginPassword.value = "";
     allEntries = [];
+    allSalesItems = [];
+    allAdmins = [];
   }
 });
 
-// Coleção compartilhada entre os dois administradores full: empresa/tome/lancamentos
 function toMillis(val) {
   if (!val) return 0;
   if (typeof val.toMillis === "function") return val.toMillis();
@@ -286,7 +394,7 @@ function toMillis(val) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function sortEntries(list) {
+function sortByDateDesc(list) {
   return [...list].sort((a, b) => {
     const dateA = String(a.date || "");
     const dateB = String(b.date || "");
@@ -295,31 +403,98 @@ function sortEntries(list) {
   });
 }
 
-function subscribeEntries() {
-  // Consulta simples sem exigir índice composto no Firestore; ordenação feita no cliente
-  const q = query(collection(db, "empresa", "tome", "lancamentos"));
-
-  unsubscribeEntries = onSnapshot(
-    q,
+function subscribeAllCollections() {
+  const entriesRef = collection(db, "empresa", "tome", "lancamentos");
+  unsubEntries = onSnapshot(
+    query(entriesRef),
     (snapshot) => {
-      const raw = snapshot.docs.map((d) => ({
-        id: d.id,
-        ...d.data()
-      }));
-      allEntries = sortEntries(raw);
-      renderAll();
+      allEntries = sortByDateDesc(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+      renderCaixa();
+      updateStorageMonitor();
     },
     (err) => {
       console.error("Erro Firestore lancamentos:", err);
       entriesList.innerHTML = `<p class="empty-state">Erro ao carregar anotações (${escapeHTML(err.code || "Firestore")}). Verifique as regras de segurança.</p>`;
     }
   );
+
+  const salesItemsRef = collection(db, "empresa", "tome", "vendas_materiais");
+  unsubSalesItems = onSnapshot(
+    query(salesItemsRef),
+    (snapshot) => {
+      allSalesItems = sortByDateDesc(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+      renderRelatorioMensal();
+      updateStorageMonitor();
+    },
+    (err) => {
+      console.error("Erro Firestore vendas_materiais:", err);
+      salesItemsList.innerHTML = `<p class="empty-state">Aguardando permissão ou registros em vendas_materiais (${escapeHTML(err.code || "ok")}).</p>`;
+    }
+  );
+
+  const adminsRef = collection(db, "empresa", "tome", "admins");
+  unsubUsers = onSnapshot(
+    query(adminsRef),
+    (snapshot) => {
+      allAdmins = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderUsersList();
+      updateStorageMonitor();
+    },
+    () => {
+      renderUsersList();
+    }
+  );
 }
 
-function getFilteredByMonth() {
+// Estimativa e barra de monitoramento do banco de dados
+function estimateDocBytes(obj) {
+  const jsonStr = JSON.stringify(obj || {});
+  const utf8Bytes = new TextEncoder().encode(jsonStr).length;
+  // Overhead típico de metadados e índices do Firestore por documento
+  return utf8Bytes + 96;
+}
+
+function updateStorageMonitor() {
+  const capBytes = Number(storageCapSelect.value || 1073741824);
+
+  const entriesBytes = allEntries.reduce((acc, item) => acc + estimateDocBytes(item), 0);
+  const salesBytes = allSalesItems.reduce((acc, item) => acc + estimateDocBytes(item), 0);
+  const adminsBytes = allAdmins.reduce((acc, item) => acc + estimateDocBytes(item), 0);
+
+  const usedBytes = entriesBytes + salesBytes + adminsBytes;
+  const totalDocs = allEntries.length + allSalesItems.length + allAdmins.length;
+  const pct = capBytes > 0 ? Math.min(100, (usedBytes / capBytes) * 100) : 0;
+
+  storagePctEl.textContent = `${pct.toFixed(2).replace(".", ",")}%`;
+  storageDetailEl.textContent = `Usado: ${formatBytes(usedBytes)} de ${formatBytes(capBytes)} (${totalDocs} documentos no banco)`;
+
+  storageBarFill.style.width = `${Math.max(usedBytes > 0 ? 1.5 : 0, pct)}%`;
+  storageBarFill.classList.remove("warn", "crit");
+  if (pct >= 85) {
+    storageBarFill.classList.add("crit");
+  } else if (pct >= 60) {
+    storageBarFill.classList.add("warn");
+  }
+  storageProgressbar.setAttribute("aria-valuenow", pct.toFixed(2));
+
+  storageBreakdownEl.innerHTML = `
+    <span>Documentos: <b>${totalDocs}</b></span>
+    <span>Caixa: <b>${allEntries.length}</b> (${formatBytes(entriesBytes)})</span>
+    <span>Materiais vendidos: <b>${allSalesItems.length}</b> (${formatBytes(salesBytes)})</span>
+    <span>Usuários: <b>${allAdmins.length}</b> (${formatBytes(adminsBytes)})</span>
+  `;
+}
+
+function getFilteredEntriesByMonth() {
   const m = monthFilter.value;
   if (!m) return allEntries;
   return allEntries.filter((item) => String(item.date || "").startsWith(m));
+}
+
+function getFilteredSalesByMonth() {
+  const m = monthFilter.value;
+  if (!m) return allSalesItems;
+  return allSalesItems.filter((item) => String(item.date || "").startsWith(m));
 }
 
 function updateKPIs(monthEntries) {
@@ -360,7 +535,7 @@ function updateKPIs(monthEntries) {
   kpiReceberCount.textContent = `${receberCount} ${receberCount === 1 ? "pendente" : "pendentes"}`;
 }
 
-function renderEntries(monthEntries) {
+function renderEntriesList(monthEntries) {
   const term = searchInput.value.trim().toLowerCase();
 
   const filtered = monthEntries.filter((item) => {
@@ -384,12 +559,8 @@ function renderEntries(monthEntries) {
   entriesList.innerHTML = filtered
     .map((item) => {
       const type = item.type || "venda";
-      const dateFormatted = item.date
-        ? item.date.split("-").reverse().join("/")
-        : "";
-      const authorBadge = item.authorName
-        ? ` · por ${escapeHTML(item.authorName)}`
-        : "";
+      const dateFormatted = item.date ? item.date.split("-").reverse().join("/") : "";
+      const authorBadge = item.authorName ? ` · por ${escapeHTML(item.authorName)}` : "";
       return `
         <article class="entry-item" data-id="${escapeHTML(item.id)}">
           <div class="entry-head">
@@ -417,13 +588,13 @@ function renderEntries(monthEntries) {
     .join("");
 }
 
-function renderAll() {
-  const monthEntries = getFilteredByMonth();
+function renderCaixa() {
+  const monthEntries = getFilteredEntriesByMonth();
   updateKPIs(monthEntries);
-  renderEntries(monthEntries);
+  renderEntriesList(monthEntries);
 }
 
-function resetForm() {
+function resetEntryForm() {
   editingId = null;
   formTitle.textContent = "Novo lançamento";
   btnSaveEntry.textContent = "Salvar anotação ↗";
@@ -437,7 +608,7 @@ function resetForm() {
 }
 
 btnCancelEdit.addEventListener("click", () => {
-  resetForm();
+  resetEntryForm();
   entryFeedback.textContent = "";
 });
 
@@ -491,7 +662,7 @@ entryForm.addEventListener("submit", async (e) => {
       });
       entryFeedback.textContent = "Anotação salva no banco.";
     }
-    resetForm();
+    resetEntryForm();
   } catch (err) {
     entryFeedback.textContent = "Erro ao salvar. Verifique as regras do Firestore.";
   } finally {
@@ -541,8 +712,326 @@ entriesList.addEventListener("click", async (e) => {
   }
 });
 
+// Prévia ao digitar venda de material
+function updateSalePreview() {
+  const qty = Math.max(0, parseBRLAmount(saleQtyInput.value) || 0);
+  const price = Math.max(0, parseBRLAmount(salePriceInput.value) || 0);
+  const cost = Math.max(0, parseBRLAmount(saleCostInput.value) || 0);
+  const rev = qty * price;
+  const totalCost = qty * cost;
+  const profit = rev - totalCost;
+  salePreviewEl.innerHTML = `
+    <span>Total Venda: <b>${formatBRL(rev)}</b></span>
+    <span>Custo: <b>${formatBRL(totalCost)}</b></span>
+    <span>Lucro Estimado: <b class="${profit >= 0 ? "profit-pos" : "profit-neg"}">${formatBRL(profit)}</b></span>
+  `;
+}
+
+[saleQtyInput, salePriceInput, saleCostInput].forEach((el) => {
+  el.addEventListener("input", updateSalePreview);
+});
+
+function resetSaleForm() {
+  editingSaleId = null;
+  saleItemFormTitle.textContent = "Registrar venda de material";
+  btnSaveSaleItem.textContent = "Salvar venda de material ↗";
+  btnCancelSaleEdit.hidden = true;
+  saleClientInput.value = "";
+  saleMaterialInput.value = "";
+  saleQtyInput.value = "";
+  saleUnitSelect.value = "pacotes";
+  saleDateInput.value = getTodayISO();
+  salePriceInput.value = "";
+  saleCostInput.value = "";
+  saleNotesInput.value = "";
+  updateSalePreview();
+}
+
+btnCancelSaleEdit.addEventListener("click", () => {
+  resetSaleForm();
+  saleItemFeedback.textContent = "";
+});
+
+saleItemForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!currentUser) return;
+
+  const client = saleClientInput.value.trim();
+  const material = saleMaterialInput.value.trim();
+  const qty = parseBRLAmount(saleQtyInput.value);
+  const unit = saleUnitSelect.value;
+  const date = saleDateInput.value;
+  const unitPrice = parseBRLAmount(salePriceInput.value);
+  const unitCost = parseBRLAmount(saleCostInput.value);
+  const notes = saleNotesInput.value.trim();
+
+  if (!client || !material || !date) {
+    saleItemFeedback.textContent = "Preencha o cliente, o material e a data.";
+    return;
+  }
+  if (!Number.isFinite(qty) || qty <= 0) {
+    saleItemFeedback.textContent = "Informe uma quantidade válida maior que zero.";
+    return;
+  }
+  if (!Number.isFinite(unitPrice) || unitPrice < 0 || !Number.isFinite(unitCost) || unitCost < 0) {
+    saleItemFeedback.textContent = "Informe valores válidos para venda e custo.";
+    return;
+  }
+
+  const revenue = qty * unitPrice;
+  const costTotal = qty * unitCost;
+  const profit = revenue - costTotal;
+
+  btnSaveSaleItem.disabled = true;
+  saleItemFeedback.textContent = "Salvando venda...";
+
+  try {
+    const colRef = collection(db, "empresa", "tome", "vendas_materiais");
+    const payload = {
+      client,
+      material,
+      qty,
+      unit,
+      date,
+      unitPrice,
+      unitCost,
+      revenue,
+      costTotal,
+      profit,
+      notes,
+      authorName: currentProfile ? currentProfile.name : currentUser.email
+    };
+
+    if (editingSaleId) {
+      await updateDoc(doc(colRef, editingSaleId), {
+        ...payload,
+        updatedAt: serverTimestamp()
+      });
+      saleItemFeedback.textContent = "Venda de material atualizada.";
+    } else {
+      await addDoc(colRef, {
+        ...payload,
+        createdAt: serverTimestamp()
+      });
+      saleItemFeedback.textContent = "Venda de material registrada no relatório mensal.";
+    }
+    resetSaleForm();
+  } catch (err) {
+    saleItemFeedback.textContent = "Erro ao salvar venda de material: " + (err.code || err.message);
+  } finally {
+    btnSaveSaleItem.disabled = false;
+  }
+});
+
+function renderRelatorioMensal() {
+  const monthSales = getFilteredSalesByMonth();
+  const term = reportSearchInput.value.trim().toLowerCase();
+
+  const filtered = monthSales.filter((item) => {
+    if (!term) return true;
+    const hay = `${item.client || ""} ${item.material || ""} ${item.notes || ""} ${item.date || ""}`.toLowerCase();
+    return hay.includes(term);
+  });
+
+  // Totais gerais do período
+  let totalQty = 0;
+  let totalRev = 0;
+  let totalCost = 0;
+  let totalProfit = 0;
+
+  // Agrupamento por cliente
+  const clientMap = new Map();
+
+  filtered.forEach((item) => {
+    const qty = Number(item.qty || 0);
+    const rev = Number(item.revenue ?? qty * Number(item.unitPrice || 0));
+    const cost = Number(item.costTotal ?? qty * Number(item.unitCost || 0));
+    const profit = Number(item.profit ?? rev - cost);
+
+    totalQty += qty;
+    totalRev += rev;
+    totalCost += cost;
+    totalProfit += profit;
+
+    const key = String(item.client || "Cliente não informado").trim();
+    const cur = clientMap.get(key) || {
+      client: key,
+      qty: 0,
+      revenue: 0,
+      cost: 0,
+      profit: 0,
+      orders: 0
+    };
+    cur.qty += qty;
+    cur.revenue += rev;
+    cur.cost += cost;
+    cur.profit += profit;
+    cur.orders += 1;
+    clientMap.set(key, cur);
+  });
+
+  repTotalQty.textContent = `${formatNumberBR(totalQty, totalQty % 1 === 0 ? 0 : 2)} un`;
+  repTotalRev.textContent = formatBRL(totalRev);
+  repTotalCost.textContent = formatBRL(totalCost);
+  repTotalProfit.textContent = formatBRL(totalProfit);
+  repTotalProfit.className = totalProfit >= 0 ? "profit-pos" : "profit-neg";
+
+  // Tabela por cliente ordenada pelo maior lucro
+  const clientsSorted = [...clientMap.values()].sort((a, b) => b.profit - a.profit);
+  if (clientsSorted.length === 0) {
+    clientProfitTbody.innerHTML = `<tr><td colspan="6" class="empty-state">Nenhuma venda de material registrada neste período.</td></tr>`;
+  } else {
+    clientProfitTbody.innerHTML = clientsSorted
+      .map((c) => {
+        const marginPct = c.revenue > 0 ? (c.profit / c.revenue) * 100 : 0;
+        const profitClass = c.profit >= 0 ? "profit-pos" : "profit-neg";
+        return `
+          <tr>
+            <td><b>${escapeHTML(c.client)}</b> <small>(${c.orders})</small></td>
+            <td>${formatNumberBR(c.qty, c.qty % 1 === 0 ? 0 : 2)}</td>
+            <td>${formatBRL(c.revenue)}</td>
+            <td>${formatBRL(c.cost)}</td>
+            <td class="${profitClass}"><b>${formatBRL(c.profit)}</b></td>
+            <td>${marginPct.toFixed(1).replace(".", ",")}%</td>
+          </tr>
+        `;
+      })
+      .join("");
+  }
+
+  // Lista detalhada de materiais vendidos
+  if (filtered.length === 0) {
+    salesItemsList.innerHTML = `<p class="empty-state">Nenhum item vendido encontrado para o filtro atual.</p>`;
+    return;
+  }
+
+  salesItemsList.innerHTML = filtered
+    .map((item) => {
+      const qty = Number(item.qty || 0);
+      const rev = Number(item.revenue ?? qty * Number(item.unitPrice || 0));
+      const cost = Number(item.costTotal ?? qty * Number(item.unitCost || 0));
+      const profit = Number(item.profit ?? rev - cost);
+      const dateFmt = item.date ? item.date.split("-").reverse().join("/") : "";
+      const profitClass = profit >= 0 ? "profit-pos" : "profit-neg";
+
+      return `
+        <article class="entry-item" data-id="${escapeHTML(item.id)}">
+          <div class="entry-head">
+            <div class="entry-tags">
+              <span class="tag tag-${profit >= 0 ? "profit-pos" : "profit-neg"}">Lucro: ${formatBRL(profit)}</span>
+              <span class="entry-date">${escapeHTML(dateFmt)}</span>
+            </div>
+            <strong class="entry-amount">${formatBRL(rev)}</strong>
+          </div>
+          <h4 class="entry-title">${escapeHTML(item.material)} — ${formatNumberBR(qty, qty % 1 === 0 ? 0 : 2)} ${escapeHTML(item.unit || "un")}</h4>
+          <div class="entry-party">Cliente: ${escapeHTML(item.client)}</div>
+          <div class="entry-metrics-line">
+            <span>Unit. Venda: ${formatBRL(item.unitPrice)}</span>
+            <span>Unit. Custo: ${formatBRL(item.unitCost)}</span>
+            <span>Custo Total: ${formatBRL(cost)}</span>
+            <span class="${profitClass}">Lucro Líquido: ${formatBRL(profit)}</span>
+          </div>
+          ${item.notes ? `<p class="entry-notes">${escapeHTML(item.notes)}</p>` : ""}
+          <div class="entry-actions">
+            <button class="btn-small" type="button" data-sale-action="edit" data-id="${escapeHTML(item.id)}">Editar</button>
+            <button class="btn-small delete" type="button" data-sale-action="delete" data-id="${escapeHTML(item.id)}">Excluir</button>
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+}
+
+salesItemsList.addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-sale-action]");
+  if (!btn || !currentUser) return;
+
+  const action = btn.dataset.saleAction;
+  const id = btn.dataset.id;
+  const item = allSalesItems.find((x) => x.id === id);
+  if (!item) return;
+
+  const docRef = doc(db, "empresa", "tome", "vendas_materiais", id);
+
+  if (action === "edit") {
+    editingSaleId = item.id;
+    saleItemFormTitle.textContent = "Editar venda de material";
+    btnSaveSaleItem.textContent = "Atualizar venda ↗";
+    btnCancelSaleEdit.hidden = false;
+    saleClientInput.value = item.client || "";
+    saleMaterialInput.value = item.material || "";
+    saleQtyInput.value = String(item.qty ?? "").replace(".", ",");
+    saleUnitSelect.value = item.unit || "pacotes";
+    saleDateInput.value = item.date || getTodayISO();
+    salePriceInput.value = String(item.unitPrice ?? "").replace(".", ",");
+    saleCostInput.value = String(item.unitCost ?? "").replace(".", ",");
+    saleNotesInput.value = item.notes || "";
+    saleItemFeedback.textContent = "";
+    updateSalePreview();
+    saleItemForm.scrollIntoView({ behavior: "smooth", block: "start" });
+  } else if (action === "delete") {
+    if (window.confirm(`Excluir venda de "${item.material}" para "${item.client}"?`)) {
+      await deleteDoc(docRef);
+    }
+  }
+});
+
+// Exportar Relatório Mensal de Materiais e Lucro por Cliente em CSV
+btnExportReportCsv.addEventListener("click", () => {
+  const rows = getFilteredSalesByMonth();
+  const header = [
+    "Data",
+    "Cliente",
+    "Material",
+    "Quantidade",
+    "Unidade",
+    "Valor_Unitario",
+    "Custo_Unitario",
+    "Faturamento_Total",
+    "Custo_Total",
+    "Lucro_Liquido",
+    "Observacoes"
+  ];
+  const lines = [
+    header.join(";"),
+    ...rows.map((r) => {
+      const qty = Number(r.qty || 0);
+      const rev = Number(r.revenue ?? qty * Number(r.unitPrice || 0));
+      const cost = Number(r.costTotal ?? qty * Number(r.unitCost || 0));
+      const profit = Number(r.profit ?? rev - cost);
+      return [
+        r.date || "",
+        `"${String(r.client || "").replace(/"/g, '""')}"`,
+        `"${String(r.material || "").replace(/"/g, '""')}"`,
+        String(qty).replace(".", ","),
+        r.unit || "un",
+        String(Number(r.unitPrice || 0).toFixed(2)).replace(".", ","),
+        String(Number(r.unitCost || 0).toFixed(2)).replace(".", ","),
+        String(rev.toFixed(2)).replace(".", ","),
+        String(cost.toFixed(2)).replace(".", ","),
+        String(profit.toFixed(2)).replace(".", ","),
+        `"${String(r.notes || "").replace(/"/g, '""').replace(/?
+/g, " ")}"`
+      ].join(";");
+    })
+  ];
+  const blob = new Blob(["﻿" + lines.join("
+")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `relatorio-material-lucro-${monthFilter.value || "completo"}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+btnPrintReport.addEventListener("click", () => {
+  window.print();
+});
+
+// Exportar CSV do Caixa
 btnExportCsv.addEventListener("click", () => {
-  const rows = getFilteredByMonth();
+  const rows = getFilteredEntriesByMonth();
   const header = ["Tipo", "Data", "Valor", "Titulo", "Cliente_Comercio", "Lancado_Por", "Anotacoes"];
   const lines = [
     header.join(";"),
@@ -554,13 +1043,13 @@ btnExportCsv.addEventListener("click", () => {
         `"${String(r.title || "").replace(/"/g, '""')}"`,
         `"${String(r.party || "").replace(/"/g, '""')}"`,
         `"${String(r.authorName || "").replace(/"/g, '""')}"`,
-        `"${String(r.notes || "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`
+        `"${String(r.notes || "").replace(/"/g, '""').replace(/?
+/g, " ")}"`
       ].join(";")
     )
   ];
-  const blob = new Blob(["\uFEFF" + lines.join("\n")], {
-    type: "text/csv;charset=utf-8;"
-  });
+  const blob = new Blob(["﻿" + lines.join("
+")], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -568,3 +1057,100 @@ btnExportCsv.addEventListener("click", () => {
   a.click();
   URL.revokeObjectURL(url);
 });
+
+// Criar novos usuários diretamente da área admin
+createUserForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!currentUser) return;
+
+  const name = newUserNameInput.value.trim();
+  const email = newUserEmailInput.value.trim().toLowerCase();
+  const password = newUserPasswordInput.value;
+  const role = newUserRoleSelect.value;
+
+  if (!name || !email || password.length < 6) {
+    createUserFeedback.textContent = "Preencha nome, e-mail válido e senha de no mínimo 6 caracteres.";
+    return;
+  }
+
+  btnCreateUser.disabled = true;
+  createUserFeedback.textContent = "Criando usuário...";
+
+  try {
+    const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
+    await updateProfile(cred.user, { displayName: name });
+    await signOut(secondaryAuth);
+
+    await setDoc(doc(db, "empresa", "tome", "admins", cred.user.uid), {
+      name,
+      email,
+      role,
+      createdBy: currentProfile ? currentProfile.name : currentUser.email,
+      createdAt: serverTimestamp()
+    });
+
+    createUserFeedback.textContent = `Usuário "${name}" (${email}) criado com sucesso!`;
+    newUserNameInput.value = "";
+    newUserEmailInput.value = "";
+    newUserPasswordInput.value = "";
+    newUserRoleSelect.value = "admin_full";
+  } catch (err) {
+    if (err.code === "auth/email-already-in-use") {
+      createUserFeedback.textContent = "Este e-mail já está cadastrado no Firebase Authentication.";
+    } else if (err.code === "auth/invalid-email") {
+      createUserFeedback.textContent = "Informe um endereço de e-mail válido.";
+    } else {
+      createUserFeedback.textContent = "Erro ao criar usuário: " + (err.code || err.message);
+    }
+  } finally {
+    btnCreateUser.disabled = false;
+  }
+});
+
+function renderUsersList() {
+  const merged = new Map();
+
+  Object.values(ADMIN_PROFILES).forEach((p) => {
+    merged.set(p.email.toLowerCase(), {
+      name: p.name,
+      email: p.email,
+      role: p.role,
+      source: "Padrão"
+    });
+  });
+
+  allAdmins.forEach((a) => {
+    const key = String(a.email || "").toLowerCase();
+    if (!key) return;
+    merged.set(key, {
+      name: a.name || key,
+      email: a.email,
+      role: a.role || "admin_full",
+      source: "Firestore"
+    });
+  });
+
+  const list = [...merged.values()];
+  if (list.length === 0) {
+    usersListEl.innerHTML = `<p class="empty-state">Nenhum usuário cadastrado.</p>`;
+    return;
+  }
+
+  usersListEl.innerHTML = list
+    .map((u) => {
+      const roleText = u.role === "operador" ? "Operador" : "Administrador Full";
+      return `
+        <div class="user-card">
+          <div>
+            <strong>${escapeHTML(u.name)}</strong>
+            <span>${escapeHTML(u.email)} · ${escapeHTML(roleText)}</span>
+          </div>
+          <span class="tag tag-venda">${escapeHTML(u.source)}</span>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+updateSalePreview();
+renderUsersList();
