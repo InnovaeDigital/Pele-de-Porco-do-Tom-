@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#49200f">
   <title>Área Interna | Pele de Porco do Tomé</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2349200f'/%3E%3Crect x='4' y='4' width='56' height='56' rx='10' fill='none' stroke='%23f3ae43' stroke-width='2.5' stroke-dasharray='4 3'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia, serif' font-weight='bold' font-size='36' fill='%23f9e8c6'%3ET%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="admin.css?v=14">
+  <link rel="stylesheet" href="admin.css?v=15">
 </head>
 <body>
   <div id="welcome-overlay" aria-hidden="true" style="display:none;position:fixed;inset:0;z-index:2147483647;">
@@ -108,7 +108,35 @@
           <span>Clientes: 0</span>
           <span>Usuários: 0</span>
         </div>
-      </section>
+      
+<aside class="floating-kpi-dock" id="floating-kpi-dock" aria-label="Resumo rápido flutuante">
+  <button type="button" class="floating-kpi-toggle" id="btn-toggle-floating-kpis" title="Minimizar/Expandir resumo">Resumo ▾</button>
+  <div class="floating-kpi-body" id="floating-kpi-body">
+    <div class="kpi-grid">
+        <article class="kpi-card kpi-sales">
+          <span class="kpi-label">Vendas (Pagas)</span>
+          <strong class="kpi-value" id="kpi-vendas">R$ 0,00</strong>
+          <small id="kpi-vendas-count">0 lançamentos</small>
+        </article>
+        <article class="kpi-card kpi-expense">
+          <span class="kpi-label">Gastos / Custos</span>
+          <strong class="kpi-value" id="kpi-gastos">R$ 0,00</strong>
+          <small id="kpi-gastos-count">0 lançamentos</small>
+        </article>
+        <article class="kpi-card kpi-margin">
+          <span class="kpi-label">Margem Líquida</span>
+          <strong class="kpi-value" id="kpi-margem">R$ 0,00</strong>
+          <small id="kpi-margem-pct">0,0% sobre vendas</small>
+        </article>
+        <article class="kpi-card kpi-receivable">
+          <span class="kpi-label">A Receber</span>
+          <strong class="kpi-value" id="kpi-receber">R$ 0,00</strong>
+          <small id="kpi-receber-count">0 pendentes</small>
+        </article>
+      </div>
+  </div>
+</aside>
+</section>
 
       
 
@@ -276,35 +304,9 @@
       </div>
     </section>
   
-<aside class="floating-kpi-dock" id="floating-kpi-dock" aria-label="Resumo rápido flutuante">
-  <button type="button" class="floating-kpi-toggle" id="btn-toggle-floating-kpis" title="Minimizar/Expandir resumo">Resumo ▾</button>
-  <div class="floating-kpi-body" id="floating-kpi-body">
-    <div class="kpi-grid">
-        <article class="kpi-card kpi-sales">
-          <span class="kpi-label">Vendas (Pagas)</span>
-          <strong class="kpi-value" id="kpi-vendas">R$ 0,00</strong>
-          <small id="kpi-vendas-count">0 lançamentos</small>
-        </article>
-        <article class="kpi-card kpi-expense">
-          <span class="kpi-label">Gastos / Custos</span>
-          <strong class="kpi-value" id="kpi-gastos">R$ 0,00</strong>
-          <small id="kpi-gastos-count">0 lançamentos</small>
-        </article>
-        <article class="kpi-card kpi-margin">
-          <span class="kpi-label">Margem Líquida</span>
-          <strong class="kpi-value" id="kpi-margem">R$ 0,00</strong>
-          <small id="kpi-margem-pct">0,0% sobre vendas</small>
-        </article>
-        <article class="kpi-card kpi-receivable">
-          <span class="kpi-label">A Receber</span>
-          <strong class="kpi-value" id="kpi-receber">R$ 0,00</strong>
-          <small id="kpi-receber-count">0 pendentes</small>
-        </article>
-      </div>
-  </div>
-</aside>
+
 </main>
 
-  <script type="module" src="admin.js?v=14"></script>
+  <script type="module" src="admin.js?v=15"></script>
 </body>
 </html>
