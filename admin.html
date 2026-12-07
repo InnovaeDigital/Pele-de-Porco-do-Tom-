@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#49200f">
+  <title>Área Interna | Pele de Porco do Tomé</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2349200f'/%3E%3Crect x='4' y='4' width='56' height='56' rx='10' fill='none' stroke='%23f3ae43' stroke-width='2.5' stroke-dasharray='4 3'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia, serif' font-weight='bold' font-size='36' fill='%23f9e8c6'%3ET%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <header class="admin-header">
+    <a class="brand" href="index.html">TOMÉ<small>ÁREA INTERNA</small></a>
+    <div class="header-actions" id="session-bar" hidden>
+      <span class="user-pill" id="user-email"></span>
+      <button class="btn-outline" id="btn-export-csv" type="button">Exportar CSV ↓</button>
+      <button class="btn-danger-outline" id="btn-logout" type="button">Sair</button>
+    </div>
+  </header>
+
+  <main class="admin-main">
+    <!-- Tela de Login -->
+    <section class="auth-card" id="auth-view">
+      <span class="eyebrow">ACESSO RESTRITO · ADMINISTRADORES</span>
+      <h1>Painel<br>do <em>Tomé.</em></h1>
+      <p>Selecione o administrador e digite a senha para acessar o caixa compartilhado (vendas, gastos, margem e pagamentos a receber).</p>
+      <form id="login-form">
+        <label for="login-user">Administrador</label>
+        <select id="login-user" required>
+          <option value="francisco">Francisco Tomé</option>
+          <option value="david">David P. Tomé</option>
+        </select>
+        <label for="login-password">Senha</label>
+        <input id="login-password" type="password" inputmode="numeric" autocomplete="current-password" required placeholder="••••">
+        <button class="btn-primary" type="submit" id="btn-login">Entrar no painel ↗</button>
+        <p class="form-feedback" id="login-error" role="alert"></p>
+      </form>
+    </section>
+
+    <!-- Painel Interno -->
+    <section class="dashboard" id="dashboard-view" hidden>
+      <div class="dash-top">
+        <div>
+          <span class="eyebrow">CONTROLE FINANCEIRO COMPARTILHADO</span>
+          <h2>Caixa, vendas e <em>margem.</em></h2>
+        </div>
+        <div class="period-filter">
+          <label for="month-filter" class="sr-only">Filtrar por mês</label>
+          <input id="month-filter" type="month" aria-label="Filtrar por mês">
+          <button class="btn-outline" id="btn-clear-month" type="button">Todos os meses</button>
+        </div>
+      </div>
+
+      <!-- Cards de Indicadores -->
+      <div class="kpi-grid">
+        <article class="kpi-card kpi-sales">
+          <span class="kpi-label">Vendas (Pagas)</span>
+          <strong class="kpi-value" id="kpi-vendas">R$ 0,00</strong>
+          <small id="kpi-vendas-count">0 lançamentos</small>
+        </article>
+        <article class="kpi-card kpi-expense">
+          <span class="kpi-label">Gastos / Custos</span>
+          <strong class="kpi-value" id="kpi-gastos">R$ 0,00</strong>
+          <small id="kpi-gastos-count">0 lançamentos</small>
+        </article>
+        <article class="kpi-card kpi-margin">
+          <span class="kpi-label">Margem Líquida</span>
+          <strong class="kpi-value" id="kpi-margem">R$ 0,00</strong>
+          <small id="kpi-margem-pct">0,0% sobre vendas</small>
+        </article>
+        <article class="kpi-card kpi-receivable">
+          <span class="kpi-label">A Receber</span>
+          <strong class="kpi-value" id="kpi-receber">R$ 0,00</strong>
+          <small id="kpi-receber-count">0 pendentes</small>
+        </article>
+      </div>
+
+      <!-- Formulário + Lista -->
+      <div class="work-grid">
+        <form class="entry-form" id="entry-form">
+          <h3 id="form-title">Novo lançamento</h3>
+
+          <div class="type-tabs" role="group" aria-label="Tipo de lançamento">
+            <button type="button" data-type="venda" class="active" aria-pressed="true">Venda</button>
+            <button type="button" data-type="gasto" aria-pressed="false">Gasto</button>
+            <button type="button" data-type="receber" aria-pressed="false">A Receber</button>
+          </div>
+
+          <div class="row-2">
+            <div>
+              <label for="entry-amount">Valor (R$)</label>
+              <input id="entry-amount" type="text" inputmode="decimal" required placeholder="Ex: 150,00">
+            </div>
+            <div>
+              <label for="entry-date">Data</label>
+              <input id="entry-date" type="date" required>
+            </div>
+          </div>
+
+          <label for="entry-title">Título / Resumo</label>
+          <input id="entry-title" type="text" maxlength="120" required placeholder="Ex: 20 pacotes revenda ou óleo/sal">
+
+          <label for="entry-party">Cliente / Comércio / Fornecedor</label>
+          <input id="entry-party" type="text" maxlength="120" placeholder="Opcional — ex: Bar do João">
+
+          <label for="entry-notes">Anotações em texto</label>
+          <textarea id="entry-notes" rows="3" maxlength="2000" placeholder="Detalhes, vencimento, combinação de entrega, observações..."></textarea>
+
+          <div class="form-actions">
+            <button class="btn-primary" type="submit" id="btn-save-entry">Salvar anotação ↗</button>
+            <button class="btn-outline" type="button" id="btn-cancel-edit" hidden>Cancelar edição</button>
+          </div>
+          <p class="form-feedback" id="entry-feedback" aria-live="polite"></p>
+        </form>
+
+        <div class="entries-panel">
+          <div class="toolbar">
+            <div class="filter-pills" role="group" aria-label="Filtrar lançamentos">
+              <button type="button" data-filter="todos" class="active">Todos</button>
+              <button type="button" data-filter="venda">Vendas</button>
+              <button type="button" data-filter="gasto">Gastos</button>
+              <button type="button" data-filter="receber">A Receber</button>
+            </div>
+            <input class="search-input" id="search-input" type="search" placeholder="Buscar texto, cliente ou anotação...">
+          </div>
+
+          <div class="entries-list" id="entries-list">
+            <p class="empty-state">Carregando anotações...</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="admin.js"></script>
+</body>
+</html>
