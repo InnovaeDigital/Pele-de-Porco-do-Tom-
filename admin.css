@@ -98,7 +98,6 @@ em {
   opacity: 0.88;
 }
 
-/* Header */
 .admin-header {
   position: sticky;
   top: 0;
@@ -204,14 +203,12 @@ em {
   background: #fee2e2;
 }
 
-/* Container */
 .admin-main {
   max-width: 1280px;
   margin: 0 auto;
   padding: 32px 5% 80px;
 }
 
-/* Login */
 .auth-card {
   max-width: 460px;
   margin: 32px auto;
@@ -267,7 +264,6 @@ input:focus, textarea:focus, select:focus {
   color: var(--orange);
 }
 
-/* Dashboard */
 .dash-top {
   display: flex;
   flex-wrap: wrap;
@@ -292,7 +288,6 @@ input:focus, textarea:focus, select:focus {
   font-weight: 600;
 }
 
-/* Storage Monitor */
 .storage-panel {
   background: var(--paper);
   border: 2px solid var(--ink);
@@ -379,7 +374,6 @@ input:focus, textarea:focus, select:focus {
   opacity: 0.88;
 }
 
-/* KPIs */
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -433,7 +427,6 @@ input:focus, textarea:focus, select:focus {
   opacity: 0.85;
 }
 
-/* Section Tabs */
 .section-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -469,7 +462,6 @@ input:focus, textarea:focus, select:focus {
   color: var(--gold);
 }
 
-/* Work Grid */
 .work-grid {
   display: grid;
   grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
@@ -534,7 +526,6 @@ input:focus, textarea:focus, select:focus {
   margin-top: 18px;
 }
 
-/* Entries Panel */
 .entries-panel {
   background: var(--paper);
   border: 2px solid var(--ink);
@@ -724,7 +715,6 @@ input:focus, textarea:focus, select:focus {
   opacity: 0.82;
 }
 
-/* Report Section */
 .report-top-bar {
   background: var(--paper);
   border: 2px solid var(--ink);
@@ -831,7 +821,6 @@ input:focus, textarea:focus, select:focus {
   background: var(--cream);
 }
 
-/* Users List */
 .users-list {
   display: flex;
   flex-direction: column;
@@ -894,8 +883,6 @@ input:focus, textarea:focus, select:focus {
   }
 }
 
-
-/* Ajustes Mobile-First e Área Exclusiva de Clientes */
 .btn-inline-link {
   display: inline-flex;
   align-items: center;
@@ -940,7 +927,6 @@ input:focus, textarea:focus, select:focus {
     padding: 18px 4% 72px;
   }
 
-  /* Evita zoom automático no iOS/Android ao focar campos */
   input, textarea, select {
     font-size: 16px !important;
     min-height: 48px;
@@ -958,7 +944,6 @@ input:focus, textarea:focus, select:focus {
     font-size: 13px;
   }
 
-  /* Barra de abas mobile em grade 2x2 para acesso fácil com o polegar */
   .section-tabs {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1016,10 +1001,6 @@ input:focus, textarea:focus, select:focus {
   }
 }
 
-
-/* =========================================================
-   ANIMAÇÃO DE BOAS-VINDAS EM TELA CHEIA (PÓS-LOGIN)
-   ========================================================= */
 #welcome-overlay {
   position: fixed !important;
   inset: 0 !important;
@@ -1227,17 +1208,11 @@ input:focus, textarea:focus, select:focus {
   to { width: 100%; }
 }
 
-
-/* =========================================================
-   VERSÃO MOBILE SIMPLIFICADA (SEM CONFLITO VISUAL)
-   ========================================================= */
 @media (max-width: 768px) {
-  /* Esconde indicador técnico de armazenamento no celular para evitar confusão */
   .storage-panel {
     display: none !important;
   }
 
-  /* Cabeçalho limpo e direto */
   .admin-header {
     position: static;
     padding: 12px 4%;
@@ -1265,7 +1240,6 @@ input:focus, textarea:focus, select:focus {
     padding: 6px 12px;
   }
 
-  /* Abas sem sticky sobreposto */
   .section-tabs {
     position: static;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1283,7 +1257,6 @@ input:focus, textarea:focus, select:focus {
     box-shadow: 2px 2px 0 var(--ink);
   }
 
-  /* Cards de resumo mais compactos e legíveis */
   .kpi-grid {
     gap: 10px;
     margin-bottom: 18px;
@@ -1299,7 +1272,6 @@ input:focus, textarea:focus, select:focus {
     margin: 6px 0 3px;
   }
 
-  /* Animação de boas-vindas simplificada no mobile */
   .welcome-ring {
     display: none !important;
   }
@@ -1333,218 +1305,4 @@ input:focus, textarea:focus, select:focus {
     width: 180px;
     margin-top: 20px;
   }
-}
-
-
-/* =========================================================
-   SISTEMA DE ANIMAÇÕES DE ALTO IMPACTO — ÁREA INTERNA (v9)
-   ========================================================= */
-.admin-header {
-  animation: adminSlideDown 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.brand {
-  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.brand:hover {
-  transform: scale(1.04) rotate(-1.5deg);
-}
-
-/* Tela de Login com Emblema Animado */
-.auth-card {
-  position: relative;
-  overflow: hidden;
-  animation: authCardPop 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.auth-card::before {
-  content: '';
-  position: absolute;
-  top: -60px;
-  right: -60px;
-  width: 180px;
-  height: 180px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(243, 174, 67, 0.25), transparent 70%);
-  pointer-events: none;
-}
-
-.auth-emblem {
-  width: 78px;
-  height: 78px;
-  border-radius: 50%;
-  padding: 5px;
-  margin-bottom: 14px;
-  background: radial-gradient(circle at 30% 30%, #fffdf8, #f3ae43);
-  border: 2px solid var(--ink);
-  box-shadow: 3px 4px 0 var(--ink);
-  animation: emblemFloat 3.8s ease-in-out infinite;
-}
-
-.auth-emblem img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 50%;
-}
-
-.auth-card.shake {
-  animation: shakeError 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-}
-
-/* Botões com Brilho Diagonal e Micro-Interação */
-.btn-primary {
-  position: relative;
-  overflow: hidden;
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
-}
-
-.btn-primary::after {
-  content: '';
-  position: absolute;
-  top: -50%;
-  left: -60%;
-  width: 45%;
-  height: 200%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.32), transparent);
-  transform: rotate(25deg);
-  transition: left 0.55s ease;
-  pointer-events: none;
-}
-
-.btn-primary:hover::after {
-  left: 135%;
-}
-
-.btn-primary:hover {
-  transform: translateY(-3px) scale(1.01);
-  box-shadow: 6px 7px 0 var(--ink);
-}
-
-.btn-outline, .btn-danger-outline, .btn-small, .section-tab {
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, background 0.18s ease, color 0.18s ease;
-}
-
-.btn-small:hover {
-  transform: translateY(-2px);
-  box-shadow: 2px 2px 0 var(--ink);
-}
-
-/* Entrada Escalonada dos Cards de KPI */
-.kpi-card {
-  opacity: 0;
-  transform: translateY(22px) scale(0.97);
-  animation: kpiReveal 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
-}
-
-.kpi-card:nth-child(1) { animation-delay: 0.05s; }
-.kpi-card:nth-child(2) { animation-delay: 0.13s; }
-.kpi-card:nth-child(3) { animation-delay: 0.21s; }
-.kpi-card:nth-child(4) { animation-delay: 0.29s; }
-
-.kpi-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 7px 8px 0 var(--orange);
-}
-
-.storage-panel {
-  animation: fadeSlideIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.storage-bar-fill {
-  position: relative;
-  overflow: hidden;
-}
-
-.storage-bar-fill::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
-  animation: barShimmer 2.4s linear infinite;
-}
-
-/* Transição Suave das Abas Internas */
-.tab-panel:not([hidden]) {
-  animation: panelFadeIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-/* Animação Escalonada nos Itens de Lista (Lançamentos, Clientes, Materiais, Usuários) */
-.entry-item, .user-card {
-  opacity: 0;
-  transform: translateY(16px);
-  animation: itemPopIn 0.48s cubic-bezier(0.16, 1, 0.3, 1) var(--item-delay, 0s) forwards;
-  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease, background 0.2s ease;
-}
-
-.entry-item:hover, .user-card:hover {
-  transform: translateY(-3px) translateX(2px);
-  box-shadow: 4px 5px 0 var(--ink);
-  background: #fffdf8;
-}
-
-/* Segundo Anel Expansivo na Tela de Boas-Vindas */
-.welcome-ring-2 {
-  width: 340px;
-  height: 340px;
-  border: 1px solid rgba(190, 67, 23, 0.5);
-  z-index: 2;
-  opacity: 0;
-}
-
-#welcome-overlay.active .welcome-ring-2 {
-  animation: welcomeSpinRingReverse 3.4s cubic-bezier(0.16, 1, 0.3, 1) 0.12s forwards;
-}
-
-@keyframes adminSlideDown {
-  from { opacity: 0; transform: translateY(-20px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes authCardPop {
-  from { opacity: 0; transform: translateY(28px) scale(0.95); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes emblemFloat {
-  0%, 100% { transform: translateY(0) rotate(-3deg); }
-  50% { transform: translateY(-6px) rotate(3deg); }
-}
-
-@keyframes shakeError {
-  10%, 90% { transform: translateX(-4px); }
-  20%, 80% { transform: translateX(6px); }
-  30%, 50%, 70% { transform: translateX(-8px); }
-  40%, 60% { transform: translateX(8px); }
-}
-
-@keyframes kpiReveal {
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes fadeSlideIn {
-  from { opacity: 0; transform: translateY(16px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes panelFadeIn {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes itemPopIn {
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes barShimmer {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
-}
-
-@keyframes welcomeSpinRingReverse {
-  0% { opacity: 0; transform: scale(0.45) rotate(0deg); }
-  30% { opacity: 0.65; }
-  100% { opacity: 0.15; transform: scale(1.85) rotate(-95deg); }
 }

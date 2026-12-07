@@ -9,12 +9,10 @@
   <link rel="stylesheet" href="admin.css?v=9">
 </head>
 <body>
-  <!-- Animação de Boas-Vindas em Tela Cheia -->
   <div id="welcome-overlay" aria-hidden="true" style="display:none;position:fixed;inset:0;z-index:2147483647;">
     <canvas id="welcome-particles"></canvas>
     <div class="welcome-glow"></div>
     <div class="welcome-ring"></div>
-    <div class="welcome-ring welcome-ring-2"></div>
     <div class="welcome-content">
       <div class="welcome-badge">
         <img src="assets/porquinho-tome.png" alt="Porquinho Tomé">
@@ -38,11 +36,7 @@
   </header>
 
   <main class="admin-main">
-    <!-- Tela de Login -->
     <section class="auth-card" id="auth-view">
-      <div class="auth-emblem" aria-hidden="true">
-        <img src="assets/porquinho-tome.png" alt="">
-      </div>
       <span class="eyebrow">ACESSO RESTRITO · ADMINISTRADORES</span>
       <h1>Painel<br>do <em>Tomé.</em></h1>
       <p>Selecione o usuário ou entre com e-mail e senha para acessar o caixa compartilhado, clientes e vendas.</p>
@@ -60,13 +54,12 @@
         </div>
 
         <label for="login-password">Senha</label>
-        <input id="login-password" type="password" autocomplete="current-password" required placeholder="Digite sua senha">
+        <input id="login-password" type="password" inputmode="numeric" autocomplete="current-password" required placeholder="••••">
         <button class="btn-primary" type="submit" id="btn-login">Entrar no painel ↗</button>
         <p class="form-feedback" id="login-error" role="alert"></p>
       </form>
     </section>
 
-    <!-- Painel Interno -->
     <section class="dashboard" id="dashboard-view" hidden>
       <div class="dash-top">
         <div>
@@ -80,7 +73,6 @@
         </div>
       </div>
 
-      <!-- Monitoramento de Armazenamento do Banco de Dados -->
       <section class="storage-panel" aria-label="Monitoramento de armazenamento do banco de dados">
         <div class="storage-head">
           <div>
@@ -111,7 +103,6 @@
         </div>
       </section>
 
-      <!-- Cards de Indicadores -->
       <div class="kpi-grid">
         <article class="kpi-card kpi-sales">
           <span class="kpi-label">Vendas (Pagas)</span>
@@ -135,15 +126,13 @@
         </article>
       </div>
 
-      <!-- Abas Internas do Painel (Mobile-First) -->
       <nav class="section-tabs" role="tablist" aria-label="Seções do painel interno">
         <button type="button" class="section-tab active" data-section="caixa" aria-selected="true">Caixa e Vendas</button>
         <button type="button" class="section-tab" data-section="clientes" aria-selected="false">Novo Cliente</button>
         <button type="button" class="section-tab" data-section="relatorio" aria-selected="false">Material e Lucro</button>
-        <button type="button" class="section-tab" data-section="usuarios" aria-selected="false">Usuários</button>
+        <button type="button" class="section-tab" data-section="usuarios" id="tab-usuarios" aria-selected="false">Usuários</button>
       </nav>
 
-      <!-- SEÇÃO 1: CAIXA E ANOTAÇÕES -->
       <div class="tab-panel active" id="panel-caixa">
         <div class="work-grid">
           <form class="entry-form" id="entry-form">
@@ -169,7 +158,6 @@
             <label for="entry-title">Título / Resumo</label>
             <input id="entry-title" type="text" maxlength="120" required placeholder="Ex: 20 pacotes revenda ou óleo/sal">
 
-            <!-- Seletor exclusivo de clientes quando for Venda ou A Receber -->
             <div id="entry-client-select-wrap">
               <label for="entry-client-select">Cliente cadastrado</label>
               <select id="entry-client-select" required>
@@ -178,7 +166,6 @@
               <button type="button" class="btn-inline-link" data-goto-section="clientes">+ Cadastrar novo cliente</button>
             </div>
 
-            <!-- Campo livre apenas quando for Gasto (Fornecedor) -->
             <div id="entry-supplier-wrap" hidden>
               <label for="entry-party">Fornecedor / Local do Gasto</label>
               <input id="entry-party" type="text" maxlength="120" placeholder="Opcional — ex: Atacadão / Açougue">
@@ -212,7 +199,6 @@
         </div>
       </div>
 
-      <!-- SEÇÃO 2: ÁREA EXCLUSIVA PARA REGISTRAR NOVO CLIENTE -->
       <div class="tab-panel" id="panel-clientes" hidden>
         <div class="work-grid">
           <form class="entry-form" id="client-form">
@@ -250,7 +236,6 @@
         </div>
       </div>
 
-      <!-- SEÇÃO 3: MATERIAL VENDIDO NO MÊS E LUCRO POR CLIENTE -->
       <div class="tab-panel" id="panel-relatorio" hidden>
         <div class="report-top-bar">
           <div>
@@ -278,7 +263,7 @@
           </article>
           <article class="mini-kpi highlight">
             <span>Lucro do Mês</span>
-            <strong id="rep-total-profit">R$ 0,00</strong>
+            <strong id="rep-total-profit" class="profit-pos">R$ 0,00</strong>
           </article>
         </div>
 
@@ -330,6 +315,11 @@
             <label for="sale-notes">Observações do pedido / entrega</label>
             <textarea id="sale-notes" rows="2" maxlength="1000" placeholder="Ex: Pago via Pix, entrega na sexta..."></textarea>
 
+            <label class="checkbox-inline" for="sale-sync-caixa" style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:12px;">
+              <input id="sale-sync-caixa" type="checkbox" checked style="width:18px;height:18px;min-height:18px;">
+              <span>Lançar faturamento automaticamente no Caixa</span>
+            </label>
+
             <div class="sale-preview" id="sale-preview">
               <span>Total Venda: <b>R$ 0,00</b></span>
               <span>Custo: <b>R$ 0,00</b></span>
@@ -344,7 +334,6 @@
           </form>
 
           <div class="report-right">
-            <!-- Resumo por Cliente -->
             <div class="entries-panel">
               <h3>Lucro e volume por cliente</h3>
               <div class="table-wrap">
@@ -366,7 +355,6 @@
               </div>
             </div>
 
-            <!-- Materiais Vendidos no Mês -->
             <div class="entries-panel">
               <div class="toolbar">
                 <h3>Materiais vendidos no período</h3>
@@ -380,7 +368,6 @@
         </div>
       </div>
 
-      <!-- SEÇÃO 4: USUÁRIOS DA ÁREA ADMIN -->
       <div class="tab-panel" id="panel-usuarios" hidden>
         <div class="work-grid">
           <form class="entry-form" id="create-user-form">

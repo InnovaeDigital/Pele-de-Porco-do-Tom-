@@ -14,6 +14,7 @@ import {
   updateDoc,
   deleteDoc,
   doc,
+  getDoc,
   setDoc,
   query,
   onSnapshot,
@@ -30,7 +31,6 @@ const firebaseConfig = {
   measurementId: "G-PQ2W0L2HP1"
 };
 
-// Administradores padrão cadastrados
 const ADMIN_PROFILES = {
   francisco: {
     id: "francisco",
@@ -58,13 +58,11 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-// Instância secundária para criar novos usuários sem derrubar a sessão do admin atual
 const secondaryApp =
   getApps().find((a) => a.name === "SecondaryUserCreator") ||
   initializeApp(firebaseConfig, "SecondaryUserCreator");
 const secondaryAuth = getAuth(secondaryApp);
 
-// Elementos DOM
 const authView = document.querySelector("#auth-view");
 const dashboardView = document.querySelector("#dashboard-view");
 const sessionBar = document.querySelector("#session-bar");
@@ -79,7 +77,6 @@ const loginError = document.querySelector("#login-error");
 const btnLogin = document.querySelector("#btn-login");
 const btnLogout = document.querySelector("#btn-logout");
 
-// Monitoramento de armazenamento
 const storageDetailEl = document.querySelector("#storage-detail");
 const storagePctEl = document.querySelector("#storage-pct");
 const storageCapSelect = document.querySelector("#storage-cap-select");
@@ -87,7 +84,6 @@ const storageBarFill = document.querySelector("#storage-bar-fill");
 const storageProgressbar = document.querySelector("#storage-progressbar");
 const storageBreakdownEl = document.querySelector("#storage-breakdown");
 
-// Caixa e lançamentos
 const entryForm = document.querySelector("#entry-form");
 const formTitle = document.querySelector("#form-title");
 const entryAmount = document.querySelector("#entry-amount");
@@ -117,7 +113,6 @@ const kpiMargemPct = document.querySelector("#kpi-margem-pct");
 const kpiReceber = document.querySelector("#kpi-receber");
 const kpiReceberCount = document.querySelector("#kpi-receber-count");
 
-// Clientes (Área exclusiva)
 const clientForm = document.querySelector("#client-form");
 const clientFormTitle = document.querySelector("#client-form-title");
 const clientNameInput = document.querySelector("#client-name");
@@ -131,7 +126,6 @@ const clientsListEl = document.querySelector("#clients-list");
 const clientsCountEl = document.querySelector("#clients-count");
 const clientSearchInput = document.querySelector("#client-search-input");
 
-// Relatório mensal de material vendido e lucro por cliente
 const saleItemForm = document.querySelector("#sale-item-form");
 const saleItemFormTitle = document.querySelector("#sale-item-form-title");
 const saleClientSelect = document.querySelector("#sale-client");
@@ -142,6 +136,7 @@ const saleDateInput = document.querySelector("#sale-date");
 const salePriceInput = document.querySelector("#sale-price");
 const saleCostInput = document.querySelector("#sale-cost");
 const saleNotesInput = document.querySelector("#sale-notes");
+const saleSyncCaixaCheckbox = document.querySelector("#sale-sync-caixa");
 const salePreviewEl = document.querySelector("#sale-preview");
 const saleItemFeedback = document.querySelector("#sale-item-feedback");
 const btnSaveSaleItem = document.querySelector("#btn-save-sale-item");
@@ -157,7 +152,7 @@ const repTotalRev = document.querySelector("#rep-total-rev");
 const repTotalCost = document.querySelector("#rep-total-cost");
 const repTotalProfit = document.querySelector("#rep-total-profit");
 
-// Usuários admin
+const tabUsuarios = document.querySelector("#tab-usuarios");
 const createUserForm = document.querySelector("#create-user-form");
 const newUserNameInput = document.querySelector("#new-user-name");
 const newUserEmailInput = document.querySelector("#new-user-email");
@@ -200,28 +195,6 @@ function formatBRL(value) {
     style: "currency",
     currency: "BRL"
   });
-}
-
-function animateCurrencyValue(el, targetValue) {
-  if (!el) return;
-  const end = Number(targetValue || 0);
-  const start = Number(el.dataset.currentVal || 0);
-  el.dataset.currentVal = String(end);
-  if (Math.abs(end - start) < 0.01) {
-    el.textContent = formatBRL(end);
-    return;
-  }
-  const duration = 520;
-  const startTime = performance.now();
-  function tick(now) {
-    const t = Math.min(1, (now - startTime) / duration);
-    const eased = 1 - Math.pow(1 - t, 3);
-    const val = start + (end - start) * eased;
-    el.textContent = formatBRL(val);
-    if (t < 1) requestAnimationFrame(tick);
-    else el.textContent = formatBRL(end);
-  }
-  requestAnimationFrame(tick);
 }
 
 function formatBytes(bytes) {
@@ -274,7 +247,23 @@ function getProfileByEmail(email) {
   return null;
 }
 
-function activateSection(target) {
+function applyRolePermissions(profile) {
+  const isOperator = profile?.role === "operador";
+  if (tabUsuarios) {
+    tabUsuarios.hidden = isOperator;
+  }
+  if (isOperator) {
+    const activeTab = document.querySelector(".section-tab.active");
+    if (activeTab && activeTab.dataset.section === "usuarios") {
+      activateSection("caixa", false);
+    }
+  }
+}
+
+function activateSection(target, shouldScrollTop = true) {
+  if (target === "usuarios" && currentProfile?.role === "operador") {
+    target = "caixa";
+  }
   document.querySelectorAll(".section-tab").forEach((b) => {
     const isAct = b.dataset.section === target;
     b.classList.toggle("active", isAct);
@@ -283,24 +272,23 @@ function activateSection(target) {
   document.querySelectorAll(".tab-panel").forEach((panel) => {
     panel.hidden = panel.id !== `panel-${target}`;
   });
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (shouldScrollTop) {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 }
 
-// Alternância de abas internas
 document.querySelectorAll(".section-tab").forEach((tabBtn) => {
   tabBtn.addEventListener("click", () => {
-    activateSection(tabBtn.dataset.section);
+    activateSection(tabBtn.dataset.section, true);
   });
 });
 
-// Botões de atalho "+ Cadastrar novo cliente" dentro das vendas
 document.querySelectorAll("[data-goto-section]").forEach((btn) => {
   btn.addEventListener("click", () => {
-    activateSection(btn.dataset.gotoSection);
+    activateSection(btn.dataset.gotoSection, true);
   });
 });
 
-// Tipo de lançamento do caixa (alterna entre Seletor de Cliente e Fornecedor livre)
 function setFormType(type) {
   selectedType = type;
   document.querySelectorAll(".type-tabs button").forEach((btn) => {
@@ -343,7 +331,6 @@ btnClearMonth.addEventListener("click", () => {
 });
 storageCapSelect.addEventListener("change", updateStorageMonitor);
 
-// Popula o seletor de login incluindo opção para usuários cadastrados por e-mail
 loginUser.innerHTML =
   Object.values(ADMIN_PROFILES)
     .map((p) => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)}</option>`)
@@ -358,8 +345,6 @@ loginUser.addEventListener("change", () => {
   loginError.textContent = "";
 });
 
-
-// Animação de Boas-Vindas em Tela Cheia ao Logar
 let isLoggingIn = false;
 let welcomeParticlesRaf = null;
 let welcomeHideTimer = null;
@@ -434,9 +419,9 @@ function startWelcomeParticles() {
   canvas.height = window.innerHeight;
 
   const colors = [
-    "rgba(243, 174, 67, ", // gold
-    "rgba(249, 232, 198, ", // cream
-    "rgba(190, 67, 23, "    // orange
+    "rgba(243, 174, 67, ",
+    "rgba(249, 232, 198, ",
+    "rgba(190, 67, 23, "
   ];
 
   const particles = Array.from({ length: 65 }, () => ({
@@ -471,7 +456,6 @@ function startWelcomeParticles() {
   render();
 }
 
-// Login / Logout
 loginForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   loginError.textContent = "";
@@ -503,9 +487,6 @@ loginForm.addEventListener("submit", async (e) => {
     }
     if (rawPass !== presetProfile.expectedPin) {
       loginError.textContent = "Senha incorreta para este administrador.";
-      authView.classList.remove("shake");
-      void authView.offsetWidth;
-      authView.classList.add("shake");
       return;
     }
     emailToAuth = presetProfile.email;
@@ -519,10 +500,22 @@ loginForm.addEventListener("submit", async (e) => {
   try {
     const credResult = await signInWithEmailAndPassword(auth, emailToAuth, passwordToAuth);
     const signedEmail = credResult?.user?.email || emailToAuth;
-    const profNow = getProfileByEmail(signedEmail) || {
+    let profNow = getProfileByEmail(signedEmail);
+
+    if (!profNow && credResult?.user?.uid) {
+      try {
+        const snap = await getDoc(doc(db, "empresa", "tome", "admins", credResult.user.uid));
+        if (snap.exists()) {
+          profNow = snap.data();
+        }
+      } catch (_) {}
+    }
+
+    profNow = profNow || {
       name: credResult?.user?.displayName || signedEmail,
       role: "admin_full"
     };
+
     const roleTxt = profNow.role === "operador" ? "Operador" : "Admin Full";
     playWelcomeAnimation(profNow.name, roleTxt);
   } catch (err) {
@@ -574,10 +567,21 @@ onAuthStateChanged(auth, async (user) => {
   unsubUsers = null;
 
   if (user) {
-    currentProfile = getProfileByEmail(user.email) || {
-      name: user.displayName || user.email || "Admin",
+    let existingDocData = null;
+    const adminDocRef = doc(db, "empresa", "tome", "admins", user.uid);
+    try {
+      const existingSnap = await getDoc(adminDocRef);
+      if (existingSnap.exists()) {
+        existingDocData = existingSnap.data();
+      }
+    } catch (_) {}
+
+    const preset = getProfileByEmail(user.email);
+    currentProfile = {
+      id: user.uid,
+      name: preset?.name || existingDocData?.name || user.displayName || user.email || "Admin",
       email: user.email,
-      role: "admin_full"
+      role: preset?.role || existingDocData?.role || "admin_full"
     };
 
     authView.hidden = true;
@@ -585,6 +589,7 @@ onAuthStateChanged(auth, async (user) => {
     sessionBar.hidden = false;
     const roleLabel = currentProfile.role === "operador" ? "Operador" : "Admin Full";
     userEmailEl.textContent = `${currentProfile.name} · ${roleLabel}`;
+    applyRolePermissions(currentProfile);
 
     if (isLoggingIn) {
       isLoggingIn = false;
@@ -592,11 +597,11 @@ onAuthStateChanged(auth, async (user) => {
 
     try {
       await setDoc(
-        doc(db, "empresa", "tome", "admins", user.uid),
+        adminDocRef,
         {
           name: currentProfile.name,
           email: currentProfile.email,
-          role: currentProfile.role || "admin_full",
+          role: currentProfile.role,
           lastAccess: serverTimestamp()
         },
         { merge: true }
@@ -690,6 +695,7 @@ function subscribeAllCollections() {
         currentProfile = resolved;
         const roleLabel = currentProfile.role === "operador" ? "Operador" : "Admin Full";
         userEmailEl.textContent = `${currentProfile.name} · ${roleLabel}`;
+        applyRolePermissions(currentProfile);
       }
       renderUsersList();
       updateStorageMonitor();
@@ -700,7 +706,6 @@ function subscribeAllCollections() {
   );
 }
 
-// Popula os seletores exclusivos de cliente nas abas de Caixa e Material Vendido
 function populateClientSelects(selectedClientId = "") {
   const buildOptions = (currentVal) => {
     if (allClients.length === 0) {
@@ -724,7 +729,6 @@ function populateClientSelects(selectedClientId = "") {
   saleClientSelect.innerHTML = buildOptions(prevSaleVal);
 }
 
-// CRUD de Clientes (Área Exclusiva)
 function resetClientForm() {
   editingClientId = null;
   clientFormTitle.textContent = "Cadastrar novo cliente";
@@ -806,10 +810,9 @@ function renderClientsList() {
   }
 
   clientsListEl.innerHTML = filtered
-    .map((c, idx) => {
-      const delayStyle = `style="--item-delay:${Math.min(idx * 0.045, 0.45).toFixed(3)}s"`;
+    .map((c) => {
       return `
-        <article class="entry-item" ${delayStyle} data-id="${escapeHTML(c.id)}">
+        <article class="entry-item" data-id="${escapeHTML(c.id)}">
           <div class="entry-head">
             <h4 class="entry-title">${escapeHTML(c.name)}</h4>
             <span class="tag tag-venda">Cadastrado</span>
@@ -842,7 +845,8 @@ clientsListEl.addEventListener("click", async (e) => {
   if (action === "sell") {
     populateClientSelects(client.id);
     setFormType("venda");
-    activateSection("caixa");
+    activateSection("caixa", true);
+    entryAmount.focus();
   } else if (action === "edit") {
     editingClientId = client.id;
     clientFormTitle.textContent = "Editar cliente";
@@ -856,12 +860,12 @@ clientsListEl.addEventListener("click", async (e) => {
     clientForm.scrollIntoView({ behavior: "smooth", block: "start" });
   } else if (action === "delete") {
     if (window.confirm(`Excluir o cliente "${client.name}"?`)) {
+      if (editingClientId === id) resetClientForm();
       await deleteDoc(doc(db, "empresa", "tome", "clientes", id));
     }
   }
 });
 
-// Estimativa e barra de monitoramento do banco de dados
 function estimateDocBytes(obj) {
   const jsonStr = JSON.stringify(obj || {});
   const utf8Bytes = new TextEncoder().encode(jsonStr).length;
@@ -938,16 +942,16 @@ function updateKPIs(monthEntries) {
   const margem = vendas - gastos;
   const margemPct = vendas > 0 ? (margem / vendas) * 100 : 0;
 
-  animateCurrencyValue(kpiVendas, vendas);
+  kpiVendas.textContent = formatBRL(vendas);
   kpiVendasCount.textContent = `${vendasCount} ${vendasCount === 1 ? "venda" : "vendas"}`;
 
-  animateCurrencyValue(kpiGastos, gastos);
+  kpiGastos.textContent = formatBRL(gastos);
   kpiGastosCount.textContent = `${gastosCount} ${gastosCount === 1 ? "gasto" : "gastos"}`;
 
-  animateCurrencyValue(kpiMargem, margem);
+  kpiMargem.textContent = formatBRL(margem);
   kpiMargemPct.textContent = `${margemPct.toFixed(1).replace(".", ",")}% sobre vendas`;
 
-  animateCurrencyValue(kpiReceber, receber);
+  kpiReceber.textContent = formatBRL(receber);
   kpiReceberCount.textContent = `${receberCount} ${receberCount === 1 ? "pendente" : "pendentes"}`;
 }
 
@@ -973,13 +977,12 @@ function renderEntriesList(monthEntries) {
   };
 
   entriesList.innerHTML = filtered
-    .map((item, idx) => {
+    .map((item) => {
       const type = item.type || "venda";
-      const delayStyle = `style="--item-delay:${Math.min(idx * 0.045, 0.45).toFixed(3)}s"`;
       const dateFormatted = item.date ? item.date.split("-").reverse().join("/") : "";
       const authorBadge = item.authorName ? ` · por ${escapeHTML(item.authorName)}` : "";
       return `
-        <article class="entry-item" ${delayStyle} data-id="${escapeHTML(item.id)}">
+        <article class="entry-item" data-id="${escapeHTML(item.id)}">
           <div class="entry-head">
             <div class="entry-tags">
               <span class="tag tag-${escapeHTML(type)}">${labels[type] || type}</span>
@@ -1146,12 +1149,12 @@ entriesList.addEventListener("click", async (e) => {
   } else if (action === "delete") {
     const ok = window.confirm(`Excluir "${item.title}"?`);
     if (ok) {
+      if (editingId === id) resetEntryForm();
       await deleteDoc(docRef);
     }
   }
 });
 
-// Prévia ao digitar venda de material
 function updateSalePreview() {
   const qty = Math.max(0, parseBRLAmount(saleQtyInput.value) || 0);
   const price = Math.max(0, parseBRLAmount(salePriceInput.value) || 0);
@@ -1183,6 +1186,10 @@ function resetSaleForm() {
   salePriceInput.value = "";
   saleCostInput.value = "";
   saleNotesInput.value = "";
+  if (saleSyncCaixaCheckbox) {
+    saleSyncCaixaCheckbox.checked = true;
+    saleSyncCaixaCheckbox.disabled = false;
+  }
   updateSalePreview();
 }
 
@@ -1204,6 +1211,7 @@ saleItemForm.addEventListener("submit", async (e) => {
   const unitPrice = parseBRLAmount(salePriceInput.value);
   const unitCost = parseBRLAmount(saleCostInput.value);
   const notes = saleNotesInput.value.trim();
+  const syncCaixa = Boolean(saleSyncCaixaCheckbox?.checked);
 
   if (!foundClient) {
     saleItemFeedback.textContent = "Selecione um cliente cadastrado.";
@@ -1231,6 +1239,7 @@ saleItemForm.addEventListener("submit", async (e) => {
 
   try {
     const colRef = collection(db, "empresa", "tome", "vendas_materiais");
+    const authorName = currentProfile ? currentProfile.name : currentUser.email;
     const payload = {
       clientId: foundClient.id,
       client: foundClient.name,
@@ -1244,7 +1253,7 @@ saleItemForm.addEventListener("submit", async (e) => {
       costTotal,
       profit,
       notes,
-      authorName: currentProfile ? currentProfile.name : currentUser.email
+      authorName
     };
 
     if (editingSaleId) {
@@ -1258,7 +1267,26 @@ saleItemForm.addEventListener("submit", async (e) => {
         ...payload,
         createdAt: serverTimestamp()
       });
-      saleItemFeedback.textContent = "Venda de material registrada no relatório mensal.";
+
+      if (syncCaixa && revenue > 0) {
+        await addDoc(collection(db, "empresa", "tome", "lancamentos"), {
+          type: "venda",
+          amount: revenue,
+          date,
+          title: `${material} (${formatNumberBR(qty, qty % 1 === 0 ? 0 : 2)} ${unit})`,
+          party: foundClient.name,
+          clientId: foundClient.id,
+          notes: notes
+            ? `${notes} [Lucro líquido: ${formatBRL(profit)}]`
+            : `Venda de material · Lucro líquido: ${formatBRL(profit)}`,
+          authorId: currentUser.uid,
+          authorName,
+          createdAt: serverTimestamp()
+        });
+        saleItemFeedback.textContent = "Venda registrada no relatório mensal e lançada no Caixa!";
+      } else {
+        saleItemFeedback.textContent = "Venda de material registrada no relatório mensal.";
+      }
     }
     resetSaleForm();
   } catch (err) {
@@ -1347,8 +1375,7 @@ function renderRelatorioMensal() {
   }
 
   salesItemsList.innerHTML = filtered
-    .map((item, idx) => {
-      const delayStyle = `style="--item-delay:${Math.min(idx * 0.045, 0.45).toFixed(3)}s"`;
+    .map((item) => {
       const qty = Number(item.qty || 0);
       const rev = Number(item.revenue ?? qty * Number(item.unitPrice || 0));
       const cost = Number(item.costTotal ?? qty * Number(item.unitCost || 0));
@@ -1357,7 +1384,7 @@ function renderRelatorioMensal() {
       const profitClass = profit >= 0 ? "profit-pos" : "profit-neg";
 
       return `
-        <article class="entry-item" ${delayStyle} data-id="${escapeHTML(item.id)}">
+        <article class="entry-item" data-id="${escapeHTML(item.id)}">
           <div class="entry-head">
             <div class="entry-tags">
               <span class="tag tag-${profit >= 0 ? "profit-pos" : "profit-neg"}">Lucro: ${formatBRL(profit)}</span>
@@ -1409,17 +1436,21 @@ salesItemsList.addEventListener("click", async (e) => {
     salePriceInput.value = String(item.unitPrice ?? "").replace(".", ",");
     saleCostInput.value = String(item.unitCost ?? "").replace(".", ",");
     saleNotesInput.value = item.notes || "";
+    if (saleSyncCaixaCheckbox) {
+      saleSyncCaixaCheckbox.checked = false;
+      saleSyncCaixaCheckbox.disabled = true;
+    }
     saleItemFeedback.textContent = "";
     updateSalePreview();
     saleItemForm.scrollIntoView({ behavior: "smooth", block: "start" });
   } else if (action === "delete") {
     if (window.confirm(`Excluir venda de "${item.material}" para "${item.client}"?`)) {
+      if (editingSaleId === id) resetSaleForm();
       await deleteDoc(docRef);
     }
   }
 });
 
-// Exportar Relatório Mensal de Materiais e Lucro por Cliente em CSV
 btnExportReportCsv.addEventListener("click", () => {
   const rows = getFilteredSalesByMonth();
   const header = [
@@ -1470,7 +1501,6 @@ btnPrintReport.addEventListener("click", () => {
   window.print();
 });
 
-// Exportar CSV do Caixa
 btnExportCsv.addEventListener("click", () => {
   const rows = getFilteredEntriesByMonth();
   const header = ["Tipo", "Data", "Valor", "Titulo", "Cliente_Comercio", "Lancado_Por", "Anotacoes"];
@@ -1497,10 +1527,9 @@ btnExportCsv.addEventListener("click", () => {
   URL.revokeObjectURL(url);
 });
 
-// Criar novos usuários diretamente da área admin
 createUserForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (!currentUser) return;
+  if (!currentUser || currentProfile?.role === "operador") return;
 
   const name = newUserNameInput.value.trim();
   const email = newUserEmailInput.value.trim().toLowerCase();
@@ -1576,11 +1605,10 @@ function renderUsersList() {
   }
 
   usersListEl.innerHTML = list
-    .map((u, idx) => {
-      const delayStyle = `style="--item-delay:${Math.min(idx * 0.05, 0.4).toFixed(3)}s"`;
+    .map((u) => {
       const roleText = u.role === "operador" ? "Operador" : "Administrador Full";
       return `
-        <div class="user-card" ${delayStyle}>
+        <div class="user-card">
           <div>
             <strong>${escapeHTML(u.name)}</strong>
             <span>${escapeHTML(u.email)} · ${escapeHTML(roleText)}</span>
