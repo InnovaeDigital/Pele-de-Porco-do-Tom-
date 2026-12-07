@@ -1733,3 +1733,33 @@ input:focus, textarea:focus, select:focus {
   height: 190px;
   image-rendering: pixelated;
 }
+
+.receipt-no-phone-box {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  background: #fffdf7;
+  border: 1.5px dashed var(--orange);
+  border-radius: 8px;
+}
+
+.receipt-no-phone-msg {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.receipt-phone-inline-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.receipt-phone-inline-row input {
+  flex: 1 1 170px;
+  min-height: 38px;
+  padding: 8px 10px;
+  font-size: 13px;
+}

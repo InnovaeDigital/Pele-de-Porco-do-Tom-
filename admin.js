@@ -1302,89 +1302,312 @@ let lastGeneratedReceiptUrl = "";
 let lastGeneratedReceiptWaUrl = "";
 
 
-function createDeterministicQrMatrix(text) {
-  const bytes = new TextEncoder().encode(String(text || ""));
-  const size = 29;
-  const grid = Array.from({ length: size }, () => Array(size).fill(null));
-  const reserved = Array.from({ length: size }, () => Array(size).fill(false));
 
-  function drawFinder(r0, c0) {
+// Gerador de QR Code ISO/IEC 18004 válido em Byte Mode com correção Reed-Solomon (GF(256))
+const QR_GF_EXP = new Uint8Array(512);
+const QR_GF_LOG = new Uint8Array(256);
+(function initQrGf256() {
+  let x = 1;
+  for (let i = 0; i < 255; i++) {
+    QR_GF_EXP[i] = x;
+    QR_GF_LOG[x] = i;
+    x <<= 1;
+    if (x & 0x100) x ^= 0x11d;
+  }
+  for (let i = 255; i < 512; i++) {
+    QR_GF_EXP[i] = QR_GF_EXP[i - 255];
+  }
+})();
+
+function qrGfMul(a, b) {
+  if (a === 0 || b === 0) return 0;
+  return QR_GF_EXP[(QR_GF_LOG[a] + QR_GF_LOG[b]) % 255];
+}
+
+function qrRsGeneratorPoly(ecLen) {
+  let poly = [1];
+  for (let i = 0; i < ecLen; i++) {
+    const next = new Array(poly.length + 1).fill(0);
+    const factor = QR_GF_EXP[i];
+    for (let j = 0; j < poly.length; j++) {
+      next[j] ^= poly[j];
+      next[j + 1] ^= qrGfMul(poly[j], factor);
+    }
+    poly = next;
+  }
+  return poly.slice(1);
+}
+
+function qrRsComputeEc(dataBytes, ecLen) {
+  const gen = qrRsGeneratorPoly(ecLen);
+  const ecc = new Array(ecLen).fill(0);
+  for (let i = 0; i < dataBytes.length; i++) {
+    const factor = dataBytes[i] ^ ecc[0];
+    ecc.shift();
+    ecc.push(0);
+    for (let j = 0; j < ecLen; j++) {
+      ecc[j] ^= qrGfMul(gen[j], factor);
+    }
+  }
+  return ecc;
+}
+
+// Tabelas de capacidade (Byte mode, EC Level L) para versões 1..12: [totalDataCodewords, ecCodewordsPerBlock, numBlocks]
+const QR_V_SPECS = {
+  1:  [19,  7,  1],
+  2:  [34,  10, 1],
+  3:  [55,  15, 1],
+  4:  [80,  20, 1],
+  5:  [108, 26, 1],
+  6:  [136, 18, 2],
+  7:  [156, 20, 2],
+  8:  [194, 24, 2],
+  9:  [232, 30, 2],
+  10: [274, 18, 4],
+  11: [324, 20, 4],
+  12: [370, 24, 4]
+};
+
+const QR_ALIGN_CENTERS = {
+  2:  [6, 18],
+  3:  [6, 22],
+  4:  [6, 26],
+  5:  [6, 30],
+  6:  [6, 34],
+  7:  [6, 22, 38],
+  8:  [6, 24, 42],
+  9:  [6, 26, 46],
+  10: [6, 28, 50],
+  11: [6, 30, 54],
+  12: [6, 32, 58]
+};
+
+function buildIsoQrMatrix(text) {
+  const rawBytes = new TextEncoder().encode(String(text || ""));
+  let chosenVer = null;
+
+  for (let v = 1; v <= 12; v++) {
+    const [totalDataCw] = QR_V_SPECS[v];
+    // Byte mode indicator (4 bits) + char count (8 bits para v1..9, 16 bits para v10+)
+    const countBits = v <= 9 ? 8 : 16;
+    const headerBits = 4 + countBits;
+    const maxPayloadBytes = Math.floor((totalDataCw * 8 - headerBits) / 8);
+    if (rawBytes.length <= maxPayloadBytes && rawBytes.length > 0) {
+      chosenVer = v;
+      break;
+    }
+  }
+
+  if (!chosenVer) {
+    return null;
+  }
+
+  const [totalDataCw, ecPerBlock, numBlocks] = QR_V_SPECS[chosenVer];
+  const countBits = chosenVer <= 9 ? 8 : 16;
+  const bitStream = [];
+
+  function pushBits(val, len) {
+    for (let i = len - 1; i >= 0; i--) {
+      bitStream.push(((val >> i) & 1) === 1);
+    }
+  }
+
+  // Modo byte = 0100 (4)
+  pushBits(0b0100, 4);
+  pushBits(rawBytes.length, countBits);
+  for (let i = 0; i < rawBytes.length; i++) {
+    pushBits(rawBytes[i], 8);
+  }
+
+  // Terminator até 4 bits ou limite
+  const totalDataBits = totalDataCw * 8;
+  const termLen = Math.min(4, Math.max(0, totalDataBits - bitStream.length));
+  pushBits(0, termLen);
+
+  // Alinhar a byte
+  while (bitStream.length % 8 !== 0) {
+    bitStream.push(false);
+  }
+
+  // Converter para bytes de dados
+  const dataCodewords = [];
+  for (let i = 0; i < bitStream.length; i += 8) {
+    let b = 0;
+    for (let j = 0; j < 8; j++) {
+      b = (b << 1) | (bitStream[i + j] ? 1 : 0);
+    }
+    dataCodewords.push(b);
+  }
+
+  // Pad codewords 0xEC e 0x11
+  const padWords = [0xec, 0x11];
+  let padIdx = 0;
+  while (dataCodewords.length < totalDataCw) {
+    dataCodewords.push(padWords[padIdx % 2]);
+    padIdx += 1;
+  }
+
+  // Dividir em blocos e calcular EC
+  const baseBlockLen = Math.floor(totalDataCw / numBlocks);
+  const extraBlocks = totalDataCw % numBlocks;
+  const dataBlocks = [];
+  const ecBlocks = [];
+  let offset = 0;
+
+  for (let b = 0; b < numBlocks; b++) {
+    const len = baseBlockLen + (b < extraBlocks ? 1 : 0);
+    const block = dataCodewords.slice(offset, offset + len);
+    offset += len;
+    dataBlocks.push(block);
+    ecBlocks.push(qrRsComputeEc(block, ecPerBlock));
+  }
+
+  // Interleave de dados e EC
+  const finalCodewords = [];
+  const maxBlockLen = Math.max(...dataBlocks.map((bl) => bl.length));
+  for (let i = 0; i < maxBlockLen; i++) {
+    for (let b = 0; b < numBlocks; b++) {
+      if (i < dataBlocks[b].length) finalCodewords.push(dataBlocks[b][i]);
+    }
+  }
+  for (let i = 0; i < ecPerBlock; i++) {
+    for (let b = 0; b < numBlocks; b++) {
+      finalCodewords.push(ecBlocks[b][i]);
+    }
+  }
+
+  const finalBits = [];
+  for (const cw of finalCodewords) {
+    for (let bit = 7; bit >= 0; bit--) {
+      finalBits.push(((cw >> bit) & 1) === 1);
+    }
+  }
+
+  const size = chosenVer * 4 + 17;
+  const matrix = Array.from({ length: size }, () => Array(size).fill(null));
+  const isFunction = Array.from({ length: size }, () => Array(size).fill(false));
+
+  function setFunc(r, c, dark) {
+    if (r >= 0 && r < size && c >= 0 && c < size) {
+      matrix[r][c] = dark;
+      isFunction[r][c] = true;
+    }
+  }
+
+  function placeFinder(r0, c0) {
     for (let r = -1; r <= 7; r++) {
       for (let c = -1; c <= 7; c++) {
         const rr = r0 + r;
         const cc = c0 + c;
         if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
-        const inBorder = r === 0 || r === 6 || c === 0 || c === 6;
-        const inCenter = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-        const isDark = inBorder || inCenter;
-        grid[rr][cc] = r >= 0 && r <= 6 && c >= 0 && c <= 6 ? isDark : false;
-        reserved[rr][cc] = true;
+        const inFinder = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+        const border = r === 0 || r === 6 || c === 0 || c === 6;
+        const center = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+        setFunc(rr, cc, inFinder && (border || center));
       }
     }
   }
 
-  drawFinder(0, 0);
-  drawFinder(0, size - 7);
-  drawFinder(size - 7, 0);
+  placeFinder(0, 0);
+  placeFinder(0, size - 7);
+  placeFinder(size - 7, 0);
 
-  const alignR = size - 7, alignC = size - 7;
-  for (let r = -2; r <= 2; r++) {
-    for (let c = -2; c <= 2; c++) {
-      const rr = alignR + r;
-      const cc = alignC + c;
-      if (rr >= 0 && rr < size && cc >= 0 && cc < size && !reserved[rr][cc]) {
-        grid[rr][cc] = Math.abs(r) === 2 || Math.abs(c) === 2 || (r === 0 && c === 0);
-        reserved[rr][cc] = true;
+  // Alignment patterns para versões >= 2
+  const centers = QR_ALIGN_CENTERS[chosenVer] || [];
+  for (const r of centers) {
+    for (const c of centers) {
+      if (isFunction[r][c]) continue;
+      for (let dr = -2; dr <= 2; dr++) {
+        for (let dc = -2; dc <= 2; dc++) {
+          const dark = Math.abs(dr) === 2 || Math.abs(dc) === 2 || (dr === 0 && dc === 0);
+          setFunc(r + dr, c + dc, dark);
+        }
       }
     }
   }
 
+  // Timing patterns
   for (let i = 8; i < size - 8; i++) {
-    if (!reserved[6][i]) {
-      grid[6][i] = i % 2 === 0;
-      reserved[6][i] = true;
-    }
-    if (!reserved[i][6]) {
-      grid[i][6] = i % 2 === 0;
-      reserved[i][6] = true;
-    }
+    if (!isFunction[6][i]) setFunc(6, i, i % 2 === 0);
+    if (!isFunction[i][6]) setFunc(i, 6, i % 2 === 0);
   }
 
-  grid[size - 8][8] = true;
-  reserved[size - 8][8] = true;
+  // Dark module
+  setFunc(size - 8, 8, true);
 
-  const bits = [];
-  let sum = 0;
-  for (let i = 0; i < bytes.length; i++) {
-    const b = bytes[i];
-    sum = (sum + b * (i + 1)) & 0xff;
-    for (let bit = 7; bit >= 0; bit--) {
-      bits.push(((b >> bit) & 1) === 1);
-    }
+  // Reservar áreas de format info (15 bits)
+  for (let i = 0; i < 6; i++) {
+    isFunction[8][i] = true;
+    isFunction[i][8] = true;
   }
-  for (let bit = 7; bit >= 0; bit--) {
-    bits.push(((sum >> bit) & 1) === 1);
+  isFunction[8][7] = true;
+  isFunction[8][8] = true;
+  isFunction[7][8] = true;
+  for (let i = 0; i < 8; i++) {
+    isFunction[8][size - 1 - i] = true;
   }
-  while (bits.length < size * size) {
-    const padByte = (0xa5 ^ (bits.length & 0xff)) & 0xff;
-    for (let bit = 7; bit >= 0 && bits.length < size * size; bit--) {
-      bits.push(((padByte >> bit) & 1) === 1);
-    }
+  for (let i = 0; i < 7; i++) {
+    isFunction[size - 1 - i][8] = true;
   }
 
-  let idx = 0;
+  // Preencher bits em zig-zag de 2 colunas para cima e para baixo
+  let bitIndex = 0;
+  let goingUp = true;
+  for (let col = size - 1; col >= 1; col -= 2) {
+    if (col === 6) col = 5;
+    for (let step = 0; step < size; step++) {
+      const row = goingUp ? size - 1 - step : step;
+      for (let dc = 0; dc < 2; dc++) {
+        const c = col - dc;
+        if (!isFunction[row][c]) {
+          matrix[row][c] = bitIndex < finalBits.length ? finalBits[bitIndex] : false;
+          bitIndex += 1;
+        }
+      }
+    }
+    goingUp = !goingUp;
+  }
+
+  // Aplicar máscara padrão 0 ((r + c) % 2 === 0)
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
-      if (!reserved[r][c]) {
-        const bitVal = bits[idx % bits.length];
-        const checkerMask = ((r + c) % 2) === 0;
-        grid[r][c] = checkerMask ? bitVal : !bitVal;
-        idx += 1;
+      if (!isFunction[r][c] && ((r + c) % 2 === 0)) {
+        matrix[r][c] = !matrix[r][c];
       }
     }
   }
 
-  return grid;
+  // Format bits para EC Level L (01) e Mask 0 (000) -> data = 01000 (5 bits)
+  // Gerador BCH(15,5) = 10100110111, XOR mask = 101010000010010 (0x5412)
+  let fmt = 0b01000 << 10;
+  const gPoly = 0b10100110111;
+  for (let i = 14; i >= 10; i--) {
+    if ((fmt >> i) & 1) {
+      fmt ^= gPoly << (i - 10);
+    }
+  }
+  const formatBits = ((0b01000 << 10) | fmt) ^ 0b101010000010010;
+
+  // Colocar format bits nos dois locais padrão
+  const fmtBit = (idx) => ((formatBits >> (14 - idx)) & 1) === 1;
+  // Ao redor do finder superior esquerdo
+  const topCoords = [
+    [0, 8], [1, 8], [2, 8], [3, 8], [4, 8], [5, 8], [7, 8], [8, 8],
+    [8, 7], [8, 5], [8, 4], [8, 3], [8, 2], [8, 1], [8, 0]
+  ];
+  for (let i = 0; i < 15; i++) {
+    const [r, c] = topCoords[i];
+    matrix[r][c] = fmtBit(i);
+  }
+  // Ao redor do finder inferior esquerdo e superior direito
+  for (let i = 0; i < 7; i++) {
+    matrix[size - 1 - i][8] = fmtBit(i);
+  }
+  for (let i = 7; i < 15; i++) {
+    matrix[8][size - 15 + i] = fmtBit(i);
+  }
+
+  return matrix;
 }
 
 function renderReceiptQrOnCanvas(url) {
@@ -1393,24 +1616,39 @@ function renderReceiptQrOnCanvas(url) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
-  const matrix = createDeterministicQrMatrix(url);
+  const matrix = buildIsoQrMatrix(url);
+  if (!matrix) {
+    ctx.fillStyle = "#fff5df";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#49200f";
+    ctx.font = "bold 12px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Notinha longa para QR", canvas.width / 2, canvas.height / 2 - 8);
+    ctx.fillText("Use 'Enviar link' ou 'Ver notinha'", canvas.width / 2, canvas.height / 2 + 10);
+    return;
+  }
+
   const n = matrix.length;
-  const total = canvas.width;
-  const margin = 12;
-  const cell = (total - margin * 2) / n;
+  const quiet = 4;
+  const totalModules = n + quiet * 2;
+  const scale = Math.max(2, Math.floor(canvas.width / totalModules));
+  const drawSize = scale * totalModules;
+
+  canvas.width = drawSize;
+  canvas.height = drawSize;
 
   ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, total, total);
+  ctx.fillRect(0, 0, drawSize, drawSize);
 
-  ctx.fillStyle = "#1a0c06";
+  ctx.fillStyle = "#111111";
   for (let r = 0; r < n; r++) {
     for (let c = 0; c < n; c++) {
       if (matrix[r][c]) {
         ctx.fillRect(
-          Math.round(margin + c * cell),
-          Math.round(margin + r * cell),
-          Math.ceil(cell),
-          Math.ceil(cell)
+          (c + quiet) * scale,
+          (r + quiet) * scale,
+          scale,
+          scale
         );
       }
     }
@@ -1431,55 +1669,150 @@ document.getElementById("btn-toggle-receipt-qr")?.addEventListener("click", () =
   }
 });
 
+
+let pendingReceiptContext = null;
+
+function formatClientWaPhone(rawPhone) {
+  const digits = String(rawPhone || "").replace(/\D/g, "");
+  if (digits.length < 10) return "";
+  return digits.startsWith("55") ? digits : `55${digits}`;
+}
+
 function buildReceiptShareData(payload, clientPhoneRaw = "") {
-  const jsonStr = JSON.stringify(payload);
-  const b64 = btoa(unescape(encodeURIComponent(jsonStr)));
-  const encodedParam = encodeURIComponent(b64);
+  const compactPayload = {
+    c: payload.client || "Cliente",
+    d: payload.date || "",
+    t: payload.title || "Pedido",
+    l: Array.isArray(payload.lines) ? payload.lines.map((x) => ({
+      q: x.qty,
+      w: x.weight,
+      u: x.unitPrice,
+      r: x.resellPrice,
+      s: x.subtotal
+    })) : [],
+    sp: payload.summaryPacks || "",
+    tot: payload.total || 0,
+    p: payload.clientProfitTotal,
+    n: payload.notes || ""
+  };
+  const jsonStr = JSON.stringify(compactPayload);
+  const b64 = btoa(unescape(encodeURIComponent(jsonStr)))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 
   const baseUrl = new URL("notinha.html", window.location.href);
-  baseUrl.searchParams.set("dados", encodedParam);
+  baseUrl.searchParams.set("dados", b64);
   const receiptUrl = baseUrl.toString();
 
-  const cleanPhone = String(clientPhoneRaw || "").replace(/\D/g, "");
-  const waPhone = cleanPhone.length >= 10
-    ? (cleanPhone.startsWith("55") ? cleanPhone : `55${cleanPhone}`)
-    : "5561985214030";
-
+  const waPhone = formatClientWaPhone(clientPhoneRaw);
   const dateBr = payload.date ? payload.date.split("-").reverse().join("/") : "";
   const totalBr = formatBRL(payload.total || 0);
   const msg =
     `Olá, ${payload.client || "cliente"}! Segue a notinha do seu pedido de Pele de Porco do Tomé` +
     (dateBr ? ` (${dateBr})` : "") +
-    ` — Total: ${totalBr}.
-` +
+    ` — Total: ${totalBr}.\n` +
     `Visualize aqui: ${receiptUrl}`;
 
-  const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`;
-  return { receiptUrl, waUrl };
+  const waUrl = waPhone ? `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}` : "";
+  return { receiptUrl, waUrl, hasClientPhone: Boolean(waPhone), msg };
 }
 
-function showReceiptShareBox(payload, clientPhoneRaw = "") {
+function showReceiptShareBox(payload, clientPhoneRaw = "", clientId = "") {
   const box = document.getElementById("receipt-share-box");
   const clientSpan = document.getElementById("receipt-share-client");
   const waBtn = document.getElementById("btn-send-receipt-wa");
   const openBtn = document.getElementById("btn-open-receipt-preview");
+  const noPhoneBox = document.getElementById("receipt-no-phone-box");
+  const phoneInput = document.getElementById("receipt-missing-phone-input");
+  const phoneFeedback = document.getElementById("receipt-phone-feedback");
   if (!box || !waBtn || !openBtn) return;
 
-  const { receiptUrl, waUrl } = buildReceiptShareData(payload, clientPhoneRaw);
+  pendingReceiptContext = { payload, clientId };
+
+  const { receiptUrl, waUrl, hasClientPhone } = buildReceiptShareData(payload, clientPhoneRaw);
   lastGeneratedReceiptUrl = receiptUrl;
   lastGeneratedReceiptWaUrl = waUrl;
 
   if (clientSpan) {
     clientSpan.textContent = `${payload.client || "Cliente"} · ${formatBRL(payload.total || 0)}`;
   }
-  waBtn.href = waUrl;
+
   openBtn.href = receiptUrl;
+
+  if (hasClientPhone) {
+    waBtn.hidden = false;
+    waBtn.href = waUrl;
+    if (noPhoneBox) noPhoneBox.hidden = true;
+    if (phoneFeedback) phoneFeedback.textContent = "";
+  } else {
+    waBtn.hidden = true;
+    waBtn.removeAttribute("href");
+    if (noPhoneBox) noPhoneBox.hidden = false;
+    if (phoneInput) {
+      phoneInput.value = "";
+      phoneInput.focus();
+    }
+    if (phoneFeedback) phoneFeedback.textContent = "";
+  }
+
   const subpanel = document.getElementById("receipt-qr-subpanel");
   const qrBtn = document.getElementById("btn-toggle-receipt-qr");
   if (subpanel) subpanel.hidden = true;
   if (qrBtn) qrBtn.textContent = "Emitir QR Code na tela";
   box.hidden = false;
 }
+
+document.getElementById("btn-save-phone-and-send-wa")?.addEventListener("click", async () => {
+  const phoneInput = document.getElementById("receipt-missing-phone-input");
+  const feedbackEl = document.getElementById("receipt-phone-feedback");
+  const waBtn = document.getElementById("btn-send-receipt-wa");
+  const noPhoneBox = document.getElementById("receipt-no-phone-box");
+  const saveBtn = document.getElementById("btn-save-phone-and-send-wa");
+
+  if (!pendingReceiptContext || !phoneInput) return;
+  const typedPhone = phoneInput.value.trim();
+  const formattedWa = formatClientWaPhone(typedPhone);
+
+  if (!formattedWa) {
+    if (feedbackEl) feedbackEl.textContent = "Digite um número de WhatsApp válido com DDD (ex: 61 99999-9999).";
+    phoneInput.focus();
+    return;
+  }
+
+  if (saveBtn) saveBtn.disabled = true;
+  if (feedbackEl) feedbackEl.textContent = "Salvando no cadastro do cliente...";
+
+  try {
+    const cId = pendingReceiptContext.clientId;
+    if (cId && currentUser) {
+      await updateDoc(doc(db, "empresa", "tome", "clientes", cId), {
+        phone: typedPhone,
+        updatedBy: currentProfile ? currentProfile.name : currentUser.email,
+        updatedAt: serverTimestamp()
+      });
+      const cached = allClients.find((c) => c.id === cId);
+      if (cached) cached.phone = typedPhone;
+    }
+
+    const { waUrl } = buildReceiptShareData(pendingReceiptContext.payload, typedPhone);
+    lastGeneratedReceiptWaUrl = waUrl;
+    if (waBtn && waUrl) {
+      waBtn.href = waUrl;
+      waBtn.hidden = false;
+    }
+    if (noPhoneBox) noPhoneBox.hidden = true;
+    if (feedbackEl) feedbackEl.textContent = "Número salvo no cadastro do cliente!";
+
+    if (waUrl) {
+      window.open(waUrl, "_blank", "noopener,noreferrer");
+    }
+  } catch (err) {
+    if (feedbackEl) feedbackEl.textContent = "Erro ao salvar telefone: " + (err.code || err.message);
+  } finally {
+    if (saveBtn) saveBtn.disabled = false;
+  }
+});
 
 document.getElementById("btn-copy-receipt-link")?.addEventListener("click", async () => {
   if (!lastGeneratedReceiptUrl) return;

@@ -210,6 +210,14 @@
                 <strong>Notinha pronta — escolha como compartilhar</strong>
                 <span id="receipt-share-client"></span>
               </div>
+              <div class="receipt-no-phone-box" id="receipt-no-phone-box" hidden>
+                <p class="receipt-no-phone-msg">Este cliente ainda não tem WhatsApp cadastrado. Adicione o número agora para enviar direto a ele (e já salvar no cadastro do cliente):</p>
+                <div class="receipt-phone-inline-row">
+                  <input type="tel" id="receipt-missing-phone-input" inputmode="tel" placeholder="Ex: (61) 99999-9999">
+                  <button type="button" class="btn-receipt-wa" id="btn-save-phone-and-send-wa">Salvar e enviar no WhatsApp ↗</button>
+                </div>
+                <small class="form-feedback" id="receipt-phone-feedback" aria-live="polite"></small>
+              </div>
               <div class="receipt-share-actions">
                 <a class="btn-receipt-wa" id="btn-send-receipt-wa" href="#" target="_blank" rel="noopener noreferrer">Enviar link no WhatsApp ↗</a>
                 <button type="button" class="btn-small" id="btn-toggle-receipt-qr">Emitir QR Code na tela</button>

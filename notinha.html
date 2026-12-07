@@ -230,8 +230,31 @@
       let payload = null;
       if (raw) {
         try {
-          const jsonStr = decodeURIComponent(escape(atob(decodeURIComponent(raw))));
-          payload = JSON.parse(jsonStr);
+          const b64Clean = decodeURIComponent(raw).replace(/-/g, "+").replace(/_/g, "/");
+          const padLen = (4 - (b64Clean.length % 4)) % 4;
+          const b64Padded = b64Clean + "=".repeat(padLen);
+          const jsonStr = decodeURIComponent(escape(atob(b64Padded)));
+          const parsed = JSON.parse(jsonStr);
+          if (parsed && (parsed.c !== undefined || parsed.tot !== undefined || parsed.l !== undefined)) {
+            payload = {
+              client: parsed.c || "Cliente",
+              date: parsed.d || "",
+              title: parsed.t || "Pedido Pele de Porco",
+              lines: Array.isArray(parsed.l) ? parsed.l.map((x) => ({
+                qty: x.q,
+                weight: x.w,
+                unitPrice: x.u,
+                resellPrice: x.r,
+                subtotal: x.s
+              })) : [],
+              summaryPacks: parsed.sp || "",
+              total: parsed.tot || 0,
+              clientProfitTotal: parsed.p !== undefined ? parsed.p : null,
+              notes: parsed.n || ""
+            };
+          } else {
+            payload = parsed;
+          }
         } catch (_) {
           try {
             payload = JSON.parse(decodeURIComponent(raw));
