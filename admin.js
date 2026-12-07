@@ -32,6 +32,13 @@ const firebaseConfig = {
 };
 
 const ADMIN_PROFILES = {
+  francisco: {
+    id: "francisco",
+    name: "Francisco Tomé",
+    email: "francisco@peledeporco.com.br",
+    expectedPin: "8521",
+    role: "admin_full"
+  },
   david: {
     id: "david",
     name: "David P. Tomé",
@@ -189,7 +196,7 @@ function getTodayISO() {
 }
 
 entryDate.value = getTodayISO();
-saleDateInput.value = getTodayISO();
+if (saleDateInput) if (saleDateInput) saleDateInput.value = getTodayISO();
 
 function formatBRL(value) {
   return Number(value || 0).toLocaleString("pt-BR", {
