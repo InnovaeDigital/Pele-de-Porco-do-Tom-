@@ -1595,3 +1595,141 @@ input:focus, textarea:focus, select:focus {
     display: none !important;
   }
 }
+
+.compact-status-bar {
+  margin-bottom: 18px;
+}
+
+.compact-strip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.compact-chip-btn {
+  padding: 6px 12px;
+  min-height: 34px;
+  border-radius: 6px;
+  border: 1.5px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 2px 2px 0 var(--ink);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.compact-chip-btn:hover {
+  background: var(--gold);
+  transform: translateY(-1px);
+}
+
+.compact-panel-box {
+  margin-top: 0;
+  margin-bottom: 10px;
+}
+
+.compact-panel-box.is-collapsed {
+  display: none;
+}
+
+.compact-kpi-grid {
+  gap: 10px;
+  margin-bottom: 0;
+}
+
+.compact-kpi-grid .kpi-card {
+  padding: 11px 14px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.compact-kpi-grid .kpi-label {
+  font-size: 10px;
+}
+
+.compact-kpi-grid .kpi-value {
+  font-size: 18px;
+  margin: 4px 0 2px;
+}
+
+.compact-kpi-grid .kpi-card small {
+  font-size: 11px;
+}
+
+.compact-storage-panel {
+  margin-bottom: 0;
+  padding: 12px 16px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.receipt-share-box {
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--cream);
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+}
+
+.receipt-share-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.receipt-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.btn-receipt-wa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 12px;
+  border-radius: 6px;
+  border: 1.5px solid var(--ink);
+  background: #256d3b;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.btn-receipt-wa:hover {
+  opacity: 0.92;
+}
+
+.receipt-qr-subpanel {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--ink);
+  text-align: center;
+}
+
+.receipt-qr-hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: 0.85;
+}
+
+.receipt-qr-canvas-wrap {
+  display: inline-flex;
+  padding: 10px;
+  background: #ffffff;
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+}
+
+#receipt-qr-canvas {
+  display: block;
+  width: 190px;
+  height: 190px;
+  image-rendering: pixelated;
+}

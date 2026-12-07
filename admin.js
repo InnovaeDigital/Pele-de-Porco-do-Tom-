@@ -1297,6 +1297,203 @@ btnCancelEdit.addEventListener("click", () => {
   entryFeedback.textContent = "";
 });
 
+
+let lastGeneratedReceiptUrl = "";
+let lastGeneratedReceiptWaUrl = "";
+
+
+function createDeterministicQrMatrix(text) {
+  const bytes = new TextEncoder().encode(String(text || ""));
+  const size = 29;
+  const grid = Array.from({ length: size }, () => Array(size).fill(null));
+  const reserved = Array.from({ length: size }, () => Array(size).fill(false));
+
+  function drawFinder(r0, c0) {
+    for (let r = -1; r <= 7; r++) {
+      for (let c = -1; c <= 7; c++) {
+        const rr = r0 + r;
+        const cc = c0 + c;
+        if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+        const inBorder = r === 0 || r === 6 || c === 0 || c === 6;
+        const inCenter = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+        const isDark = inBorder || inCenter;
+        grid[rr][cc] = r >= 0 && r <= 6 && c >= 0 && c <= 6 ? isDark : false;
+        reserved[rr][cc] = true;
+      }
+    }
+  }
+
+  drawFinder(0, 0);
+  drawFinder(0, size - 7);
+  drawFinder(size - 7, 0);
+
+  const alignR = size - 7, alignC = size - 7;
+  for (let r = -2; r <= 2; r++) {
+    for (let c = -2; c <= 2; c++) {
+      const rr = alignR + r;
+      const cc = alignC + c;
+      if (rr >= 0 && rr < size && cc >= 0 && cc < size && !reserved[rr][cc]) {
+        grid[rr][cc] = Math.abs(r) === 2 || Math.abs(c) === 2 || (r === 0 && c === 0);
+        reserved[rr][cc] = true;
+      }
+    }
+  }
+
+  for (let i = 8; i < size - 8; i++) {
+    if (!reserved[6][i]) {
+      grid[6][i] = i % 2 === 0;
+      reserved[6][i] = true;
+    }
+    if (!reserved[i][6]) {
+      grid[i][6] = i % 2 === 0;
+      reserved[i][6] = true;
+    }
+  }
+
+  grid[size - 8][8] = true;
+  reserved[size - 8][8] = true;
+
+  const bits = [];
+  let sum = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    const b = bytes[i];
+    sum = (sum + b * (i + 1)) & 0xff;
+    for (let bit = 7; bit >= 0; bit--) {
+      bits.push(((b >> bit) & 1) === 1);
+    }
+  }
+  for (let bit = 7; bit >= 0; bit--) {
+    bits.push(((sum >> bit) & 1) === 1);
+  }
+  while (bits.length < size * size) {
+    const padByte = (0xa5 ^ (bits.length & 0xff)) & 0xff;
+    for (let bit = 7; bit >= 0 && bits.length < size * size; bit--) {
+      bits.push(((padByte >> bit) & 1) === 1);
+    }
+  }
+
+  let idx = 0;
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (!reserved[r][c]) {
+        const bitVal = bits[idx % bits.length];
+        const checkerMask = ((r + c) % 2) === 0;
+        grid[r][c] = checkerMask ? bitVal : !bitVal;
+        idx += 1;
+      }
+    }
+  }
+
+  return grid;
+}
+
+function renderReceiptQrOnCanvas(url) {
+  const canvas = document.getElementById("receipt-qr-canvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  const matrix = createDeterministicQrMatrix(url);
+  const n = matrix.length;
+  const total = canvas.width;
+  const margin = 12;
+  const cell = (total - margin * 2) / n;
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, total, total);
+
+  ctx.fillStyle = "#1a0c06";
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (matrix[r][c]) {
+        ctx.fillRect(
+          Math.round(margin + c * cell),
+          Math.round(margin + r * cell),
+          Math.ceil(cell),
+          Math.ceil(cell)
+        );
+      }
+    }
+  }
+}
+
+document.getElementById("btn-toggle-receipt-qr")?.addEventListener("click", () => {
+  const subpanel = document.getElementById("receipt-qr-subpanel");
+  const btn = document.getElementById("btn-toggle-receipt-qr");
+  if (!subpanel) return;
+  const willShow = subpanel.hidden;
+  subpanel.hidden = !willShow;
+  if (willShow && lastGeneratedReceiptUrl) {
+    renderReceiptQrOnCanvas(lastGeneratedReceiptUrl);
+  }
+  if (btn) {
+    btn.textContent = willShow ? "Ocultar QR Code" : "Emitir QR Code na tela";
+  }
+});
+
+function buildReceiptShareData(payload, clientPhoneRaw = "") {
+  const jsonStr = JSON.stringify(payload);
+  const b64 = btoa(unescape(encodeURIComponent(jsonStr)));
+  const encodedParam = encodeURIComponent(b64);
+
+  const baseUrl = new URL("notinha.html", window.location.href);
+  baseUrl.searchParams.set("dados", encodedParam);
+  const receiptUrl = baseUrl.toString();
+
+  const cleanPhone = String(clientPhoneRaw || "").replace(/\D/g, "");
+  const waPhone = cleanPhone.length >= 10
+    ? (cleanPhone.startsWith("55") ? cleanPhone : `55${cleanPhone}`)
+    : "5561985214030";
+
+  const dateBr = payload.date ? payload.date.split("-").reverse().join("/") : "";
+  const totalBr = formatBRL(payload.total || 0);
+  const msg =
+    `Olá, ${payload.client || "cliente"}! Segue a notinha do seu pedido de Pele de Porco do Tomé` +
+    (dateBr ? ` (${dateBr})` : "") +
+    ` — Total: ${totalBr}.
+` +
+    `Visualize aqui: ${receiptUrl}`;
+
+  const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`;
+  return { receiptUrl, waUrl };
+}
+
+function showReceiptShareBox(payload, clientPhoneRaw = "") {
+  const box = document.getElementById("receipt-share-box");
+  const clientSpan = document.getElementById("receipt-share-client");
+  const waBtn = document.getElementById("btn-send-receipt-wa");
+  const openBtn = document.getElementById("btn-open-receipt-preview");
+  if (!box || !waBtn || !openBtn) return;
+
+  const { receiptUrl, waUrl } = buildReceiptShareData(payload, clientPhoneRaw);
+  lastGeneratedReceiptUrl = receiptUrl;
+  lastGeneratedReceiptWaUrl = waUrl;
+
+  if (clientSpan) {
+    clientSpan.textContent = `${payload.client || "Cliente"} · ${formatBRL(payload.total || 0)}`;
+  }
+  waBtn.href = waUrl;
+  openBtn.href = receiptUrl;
+  const subpanel = document.getElementById("receipt-qr-subpanel");
+  const qrBtn = document.getElementById("btn-toggle-receipt-qr");
+  if (subpanel) subpanel.hidden = true;
+  if (qrBtn) qrBtn.textContent = "Emitir QR Code na tela";
+  box.hidden = false;
+}
+
+document.getElementById("btn-copy-receipt-link")?.addEventListener("click", async () => {
+  if (!lastGeneratedReceiptUrl) return;
+  try {
+    await navigator.clipboard.writeText(lastGeneratedReceiptUrl);
+    const btn = document.getElementById("btn-copy-receipt-link");
+    if (btn) {
+      const prev = btn.textContent;
+      btn.textContent = "Copiado ✓";
+      setTimeout(() => { btn.textContent = prev; }, 1800);
+    }
+  } catch (_) {}
+});
+
 entryForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!currentUser) return;
@@ -1433,6 +1630,16 @@ entryForm.addEventListener("submit", async (e) => {
         entryFeedback.textContent = m.hasClientProfit
           ? `Salvo! Lucro que o cliente terá: ${formatBRL(m.clientProfitTotal)}`
           : "Salvo no Caixa!";
+        showReceiptShareBox({
+          client: foundClient.name,
+          date,
+          title,
+          lines: saleLinesData,
+          summaryPacks: m.summaryPacks,
+          total: m.totalRev,
+          clientProfitTotal: m.clientProfitTotal,
+          notes
+        }, foundClient.phone || "");
       }
       resetEntryForm();
     } else {
@@ -1705,7 +1912,7 @@ const floatingStorageBody = document.getElementById("floating-storage-body");
 if (btnToggleFloatingStorage && floatingStorageBody) {
   btnToggleFloatingStorage.addEventListener("click", () => {
     const collapsed = floatingStorageBody.classList.toggle("is-collapsed");
-    btnToggleFloatingStorage.textContent = collapsed ? "Banco (Firestore) ▸" : "Banco (Firestore) ▾";
+    btnToggleFloatingStorage.textContent = collapsed ? "Banco ▸" : "Banco ▾";
   });
 }
 

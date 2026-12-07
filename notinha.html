@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#49200f">
+  <title>Notinha do Pedido | Pele de Porco do Tomé</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2349200f'/%3E%3Crect x='4' y='4' width='56' height='56' rx='10' fill='none' stroke='%23f3ae43' stroke-width='2.5' stroke-dasharray='4 3'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia, serif' font-weight='bold' font-size='36' fill='%23f9e8c6'%3ET%3C/text%3E%3C/svg%3E">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Rye&display=swap');
+    :root {
+      --cream: #f9e8c6;
+      --paper: #fffdf7;
+      --ink: #49200f;
+      --orange: #be4317;
+      --gold: #f3ae43;
+      --ok: #256d3b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 14px 48px;
+      background: var(--cream);
+      color: var(--ink);
+      font-family: 'DM Sans', Arial, sans-serif;
+    }
+    .receipt-wrap {
+      max-width: 440px;
+      margin: 0 auto;
+      background: var(--paper);
+      border: 2px solid var(--ink);
+      border-radius: 12px;
+      box-shadow: 7px 7px 0 var(--ink);
+      padding: 24px 20px;
+    }
+    .receipt-top {
+      text-align: center;
+      border-bottom: 1.5px dashed var(--ink);
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+    }
+    .brand {
+      font-family: 'Rye', Georgia, serif;
+      font-size: 28px;
+      line-height: 1;
+      margin: 0;
+    }
+    .brand small {
+      display: block;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 10px;
+      letter-spacing: 2.5px;
+      margin-top: 6px;
+      font-weight: 700;
+    }
+    .receipt-badge {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--gold);
+      border: 1px solid var(--ink);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+    .meta-row span { opacity: 0.8; }
+    .meta-row strong { text-align: right; }
+    .items-box {
+      margin: 14px 0;
+      padding: 12px;
+      background: #fff5df;
+      border: 1.5px solid var(--ink);
+      border-radius: 8px;
+    }
+    .items-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin: 0 0 8px;
+    }
+    .item-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px dashed rgba(73, 32, 15, 0.22);
+      font-size: 13px;
+    }
+    .item-line:last-child { border-bottom: 0; }
+    .totals-box {
+      border-top: 1.5px dashed var(--ink);
+      padding-top: 12px;
+      margin-top: 12px;
+    }
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .total-row strong {
+      font-family: 'Rye', Georgia, serif;
+      font-size: 22px;
+      color: var(--orange);
+    }
+    .profit-box {
+      padding: 10px 12px;
+      background: #dcfce7;
+      border: 1.5px solid var(--ink);
+      border-radius: 8px;
+      color: var(--ok);
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .notes-box {
+      margin-top: 12px;
+      font-size: 12px;
+      line-height: 1.5;
+      background: rgba(73, 32, 15, 0.04);
+      padding: 10px 12px;
+      border-radius: 6px;
+    }
+    .receipt-foot {
+      margin-top: 16px;
+      text-align: center;
+      font-size: 11px;
+      opacity: 0.78;
+      line-height: 1.5;
+    }
+    .actions {
+      max-width: 440px;
+      margin: 16px auto 0;
+      display: flex;
+      gap: 10px;
+    }
+    .btn {
+      flex: 1;
+      padding: 11px 14px;
+      border-radius: 8px;
+      border: 1.5px solid var(--ink);
+      background: var(--orange);
+      color: #fff3dc;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn.secondary {
+      background: #fff5df;
+      color: var(--ink);
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .receipt-wrap { box-shadow: none; border: 1px solid #000; max-width: 100%; }
+      .actions { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="receipt-wrap" id="receipt-card">
+    <div class="receipt-top">
+      <h1 class="brand">TOMÉ<small>PELE DE PORCO</small></h1>
+      <span class="receipt-badge">Comprovante de Pedido · Notinha</span>
+    </div>
+
+    <div class="meta-row"><span>Cliente:</span><strong id="r-client">—</strong></div>
+    <div class="meta-row"><span>Data:</span><strong id="r-date">—</strong></div>
+    <div class="meta-row"><span>Referência:</span><strong id="r-title">—</strong></div>
+
+    <div class="items-box">
+      <div class="items-title">Pacotes e valores</div>
+      <div id="r-items"></div>
+    </div>
+
+    <div class="totals-box">
+      <div class="total-row">
+        <span>Total do pedido</span>
+        <strong id="r-total">R$ 0,00</strong>
+      </div>
+      <div class="profit-box" id="r-profit-row" hidden>
+        <span>Estimativa de lucro na revenda:</span>
+        <strong id="r-profit">R$ 0,00</strong>
+      </div>
+    </div>
+
+    <div class="notes-box" id="r-notes-box" hidden>
+      <strong>Observações:</strong> <span id="r-notes"></span>
+    </div>
+
+    <div class="receipt-foot">
+      Pele de Porco do Tomé · Demonstrativo de pedido para conferência do cliente.
+    </div>
+  </div>
+
+  <div class="actions">
+    <button type="button" class="btn" onclick="window.print()">Imprimir / Salvar PDF</button>
+    <a class="btn secondary" style="text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;" href="index.html">Voltar ao site</a>
+  </div>
+
+  <script>
+    (function () {
+      function fmtBRL(v) {
+        return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+      }
+      function fmtDate(iso) {
+        if (!iso) return "—";
+        const parts = String(iso).split("-");
+        return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : iso;
+      }
+      function esc(s) {
+        return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const raw = params.get("dados");
+      let payload = null;
+      if (raw) {
+        try {
+          const jsonStr = decodeURIComponent(escape(atob(decodeURIComponent(raw))));
+          payload = JSON.parse(jsonStr);
+        } catch (_) {
+          try {
+            payload = JSON.parse(decodeURIComponent(raw));
+          } catch (e2) {}
+        }
+      }
+
+      if (!payload) {
+        document.getElementById("r-items").innerHTML = '<div class="item-line"><span>Nenhum dado de notinha encontrado neste link.</span></div>';
+        return;
+      }
+
+      document.getElementById("r-client").textContent = payload.client || "Cliente";
+      document.getElementById("r-date").textContent = fmtDate(payload.date);
+      document.getElementById("r-title").textContent = payload.title || "Pedido Pele de Porco";
+      document.getElementById("r-total").textContent = fmtBRL(payload.total || 0);
+
+      const itemsEl = document.getElementById("r-items");
+      const lines = Array.isArray(payload.lines) ? payload.lines : [];
+      if (lines.length > 0) {
+        itemsEl.innerHTML = lines.map((l) => {
+          const qty = Number(l.qty || 0);
+          const weight = esc(l.weight || "50g");
+          const unit = fmtBRL(l.unitPrice || 0);
+          const sub = fmtBRL(l.subtotal !== undefined ? l.subtotal : qty * Number(l.unitPrice || 0));
+          const resellTxt = l.resellPrice !== null && l.resellPrice !== undefined && Number(l.resellPrice) > 0
+            ? ` · Revenda sugerida: ${fmtBRL(l.resellPrice)}/un`
+            : "";
+          return `
+            <div class="item-line">
+              <div>
+                <strong>${qty}x pacote ${weight}</strong><br>
+                <small style="opacity:0.78;">Unitário: ${unit}${esc(resellTxt)}</small>
+              </div>
+              <strong>${sub}</strong>
+            </div>
+          `;
+        }).join("");
+      } else {
+        itemsEl.innerHTML = `<div class="item-line"><span>${esc(payload.summaryPacks || payload.title || "Pacotes")}</span><strong>${fmtBRL(payload.total || 0)}</strong></div>`;
+      }
+
+      if (payload.clientProfitTotal !== null && payload.clientProfitTotal !== undefined && Number.isFinite(Number(payload.clientProfitTotal))) {
+        document.getElementById("r-profit-row").hidden = false;
+        document.getElementById("r-profit").textContent = fmtBRL(payload.clientProfitTotal);
+      }
+
+      if (payload.notes) {
+        document.getElementById("r-notes-box").hidden = false;
+        document.getElementById("r-notes").textContent = payload.notes;
+      }
+    })();
+  </script>
+</body>
+</html>
