@@ -827,6 +827,7 @@ onAuthStateChanged(auth, async (user) => {
   unsubUsers = null;
 
   const dockEl = document.getElementById("floating-kpi-dock");
+  const storageDockEl = document.getElementById("floating-storage-dock");
 
   if (user) {
     let existingDocData = null;
@@ -850,6 +851,7 @@ onAuthStateChanged(auth, async (user) => {
     dashboardView.hidden = false;
     sessionBar.hidden = false;
     if (dockEl) dockEl.hidden = false;
+    if (storageDockEl) storageDockEl.hidden = false;
     const roleLabel = currentProfile.role === "operador" ? "Operador" : "Admin Full";
     userEmailEl.textContent = `${currentProfile.name} · ${roleLabel}`;
     applyRolePermissions(currentProfile);
@@ -878,6 +880,7 @@ onAuthStateChanged(auth, async (user) => {
     dashboardView.hidden = true;
     sessionBar.hidden = true;
     if (dockEl) dockEl.hidden = true;
+    if (storageDockEl) storageDockEl.hidden = true;
     loginPassword.value = "";
     allEntries = [];
     allClients = [];
@@ -1694,6 +1697,15 @@ if (btnToggleFloatingKpis && floatingKpiBody) {
   btnToggleFloatingKpis.addEventListener("click", () => {
     const collapsed = floatingKpiBody.classList.toggle("is-collapsed");
     btnToggleFloatingKpis.textContent = collapsed ? "Resumo ▸" : "Resumo ▾";
+  });
+}
+
+const btnToggleFloatingStorage = document.getElementById("btn-toggle-floating-storage");
+const floatingStorageBody = document.getElementById("floating-storage-body");
+if (btnToggleFloatingStorage && floatingStorageBody) {
+  btnToggleFloatingStorage.addEventListener("click", () => {
+    const collapsed = floatingStorageBody.classList.toggle("is-collapsed");
+    btnToggleFloatingStorage.textContent = collapsed ? "Banco (Firestore) ▸" : "Banco (Firestore) ▾";
   });
 }
 

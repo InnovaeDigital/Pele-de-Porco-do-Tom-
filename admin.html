@@ -73,70 +73,71 @@
         </div>
       </div>
 
-      <section class="storage-panel" aria-label="Monitoramento de armazenamento do banco de dados">
-        <div class="storage-head">
-          <div>
-            <span class="storage-title">Armazenamento do Banco de Dados (Firestore · Plano Gratuito 1 GiB)</span>
-            <p class="storage-sub" id="storage-detail">Calculando volume de documentos e capacidade...</p>
-          </div>
-          
-<details class="storage-hidden-drawer">
-  <summary class="storage-hidden-summary">Armazenamento do banco (oculto)</summary>
-  <div class="storage-meta">
-    
-            <strong id="storage-pct">0,00%</strong>
-            <div class="storage-limit-wrap">
-              <label for="storage-cap-select" class="sr-only">Capacidade de referência</label>
-              <select id="storage-cap-select" class="storage-cap-select" aria-label="Capacidade de referência">
-                <option value="1073741824" selected>Limite 1,00 GiB (Firestore Free)</option>
-                <option value="524288000">Alerta 500 MiB</option>
-                <option value="104857600">Meta 100 MiB</option>
-                <option value="10485760">Escala 10 MiB</option>
-              </select>
+      <aside class="floating-storage-dock" id="floating-storage-dock" aria-label="Armazenamento do banco flutuante">
+        <button type="button" class="floating-storage-toggle" id="btn-toggle-floating-storage" title="Minimizar/Expandir banco de dados">Banco (Firestore) ▾</button>
+        <div class="floating-storage-body" id="floating-storage-body">
+          <div class="storage-panel">
+            <div class="storage-head">
+              <div>
+                <span class="storage-title">Armazenamento do Banco de Dados (Firestore · Plano Gratuito 1 GiB)</span>
+                <p class="storage-sub" id="storage-detail">Calculando volume de documentos e capacidade...</p>
+              </div>
+              <details class="storage-hidden-drawer">
+                <summary class="storage-hidden-summary">Configurar limite</summary>
+                <div class="storage-meta">
+                  <strong id="storage-pct">0,00%</strong>
+                  <div class="storage-limit-wrap">
+                    <label for="storage-cap-select" class="sr-only">Capacidade de referência</label>
+                    <select id="storage-cap-select" class="storage-cap-select" aria-label="Capacidade de referência">
+                      <option value="1073741824" selected>Limite 1,00 GiB (Firestore Free)</option>
+                      <option value="524288000">Alerta 500 MiB</option>
+                      <option value="104857600">Meta 100 MiB</option>
+                      <option value="10485760">Escala 10 MiB</option>
+                    </select>
+                  </div>
+                </div>
+              </details>
             </div>
-          
-  </div>
-</details>
+            <div class="storage-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="storage-progressbar">
+              <div class="storage-bar-fill" id="storage-bar-fill" style="width: 0%;"></div>
+            </div>
+            <div class="storage-stats" id="storage-breakdown">
+              <span>Documentos: 0</span>
+              <span>Lançamentos: 0</span>
+              <span>Clientes: 0</span>
+              <span>Usuários: 0</span>
+            </div>
+          </div>
+        </div>
+      </aside>
 
+      <aside class="floating-kpi-dock" id="floating-kpi-dock" aria-label="Resumo rápido flutuante">
+        <button type="button" class="floating-kpi-toggle" id="btn-toggle-floating-kpis" title="Minimizar/Expandir resumo">Resumo ▾</button>
+        <div class="floating-kpi-body" id="floating-kpi-body">
+          <div class="kpi-grid">
+            <article class="kpi-card kpi-sales">
+              <span class="kpi-label">Vendas (Pagas)</span>
+              <strong class="kpi-value" id="kpi-vendas">R$ 0,00</strong>
+              <small id="kpi-vendas-count">0 lançamentos</small>
+            </article>
+            <article class="kpi-card kpi-expense">
+              <span class="kpi-label">Gastos / Custos</span>
+              <strong class="kpi-value" id="kpi-gastos">R$ 0,00</strong>
+              <small id="kpi-gastos-count">0 lançamentos</small>
+            </article>
+            <article class="kpi-card kpi-margin">
+              <span class="kpi-label">Margem Líquida</span>
+              <strong class="kpi-value" id="kpi-margem">R$ 0,00</strong>
+              <small id="kpi-margem-pct">0,0% sobre vendas</small>
+            </article>
+            <article class="kpi-card kpi-receivable">
+              <span class="kpi-label">A Receber</span>
+              <strong class="kpi-value" id="kpi-receber">R$ 0,00</strong>
+              <small id="kpi-receber-count">0 pendentes</small>
+            </article>
+          </div>
         </div>
-        <div class="storage-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="storage-progressbar">
-          <div class="storage-bar-fill" id="storage-bar-fill" style="width: 0%;"></div>
-        </div>
-        <div class="storage-stats" id="storage-breakdown">
-          <span>Documentos: 0</span>
-          <span>Lançamentos: 0</span>
-          <span>Clientes: 0</span>
-          <span>Usuários: 0</span>
-        </div>
-      
-<aside class="floating-kpi-dock" id="floating-kpi-dock" aria-label="Resumo rápido flutuante">
-  <button type="button" class="floating-kpi-toggle" id="btn-toggle-floating-kpis" title="Minimizar/Expandir resumo">Resumo ▾</button>
-  <div class="floating-kpi-body" id="floating-kpi-body">
-    <div class="kpi-grid">
-        <article class="kpi-card kpi-sales">
-          <span class="kpi-label">Vendas (Pagas)</span>
-          <strong class="kpi-value" id="kpi-vendas">R$ 0,00</strong>
-          <small id="kpi-vendas-count">0 lançamentos</small>
-        </article>
-        <article class="kpi-card kpi-expense">
-          <span class="kpi-label">Gastos / Custos</span>
-          <strong class="kpi-value" id="kpi-gastos">R$ 0,00</strong>
-          <small id="kpi-gastos-count">0 lançamentos</small>
-        </article>
-        <article class="kpi-card kpi-margin">
-          <span class="kpi-label">Margem Líquida</span>
-          <strong class="kpi-value" id="kpi-margem">R$ 0,00</strong>
-          <small id="kpi-margem-pct">0,0% sobre vendas</small>
-        </article>
-        <article class="kpi-card kpi-receivable">
-          <span class="kpi-label">A Receber</span>
-          <strong class="kpi-value" id="kpi-receber">R$ 0,00</strong>
-          <small id="kpi-receber-count">0 pendentes</small>
-        </article>
-      </div>
-  </div>
-</aside>
-</section>
+      </aside>
 
       
 
