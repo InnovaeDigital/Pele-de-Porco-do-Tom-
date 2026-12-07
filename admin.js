@@ -202,6 +202,28 @@ function formatBRL(value) {
   });
 }
 
+function animateCurrencyValue(el, targetValue) {
+  if (!el) return;
+  const end = Number(targetValue || 0);
+  const start = Number(el.dataset.currentVal || 0);
+  el.dataset.currentVal = String(end);
+  if (Math.abs(end - start) < 0.01) {
+    el.textContent = formatBRL(end);
+    return;
+  }
+  const duration = 520;
+  const startTime = performance.now();
+  function tick(now) {
+    const t = Math.min(1, (now - startTime) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    const val = start + (end - start) * eased;
+    el.textContent = formatBRL(val);
+    if (t < 1) requestAnimationFrame(tick);
+    else el.textContent = formatBRL(end);
+  }
+  requestAnimationFrame(tick);
+}
+
 function formatBytes(bytes) {
   const b = Number(bytes || 0);
   if (b < 1024) return `${b} B`;
@@ -481,6 +503,9 @@ loginForm.addEventListener("submit", async (e) => {
     }
     if (rawPass !== presetProfile.expectedPin) {
       loginError.textContent = "Senha incorreta para este administrador.";
+      authView.classList.remove("shake");
+      void authView.offsetWidth;
+      authView.classList.add("shake");
       return;
     }
     emailToAuth = presetProfile.email;
@@ -781,9 +806,10 @@ function renderClientsList() {
   }
 
   clientsListEl.innerHTML = filtered
-    .map((c) => {
+    .map((c, idx) => {
+      const delayStyle = `style="--item-delay:${Math.min(idx * 0.045, 0.45).toFixed(3)}s"`;
       return `
-        <article class="entry-item" data-id="${escapeHTML(c.id)}">
+        <article class="entry-item" ${delayStyle} data-id="${escapeHTML(c.id)}">
           <div class="entry-head">
             <h4 class="entry-title">${escapeHTML(c.name)}</h4>
             <span class="tag tag-venda">Cadastrado</span>
@@ -912,16 +938,16 @@ function updateKPIs(monthEntries) {
   const margem = vendas - gastos;
   const margemPct = vendas > 0 ? (margem / vendas) * 100 : 0;
 
-  kpiVendas.textContent = formatBRL(vendas);
+  animateCurrencyValue(kpiVendas, vendas);
   kpiVendasCount.textContent = `${vendasCount} ${vendasCount === 1 ? "venda" : "vendas"}`;
 
-  kpiGastos.textContent = formatBRL(gastos);
+  animateCurrencyValue(kpiGastos, gastos);
   kpiGastosCount.textContent = `${gastosCount} ${gastosCount === 1 ? "gasto" : "gastos"}`;
 
-  kpiMargem.textContent = formatBRL(margem);
+  animateCurrencyValue(kpiMargem, margem);
   kpiMargemPct.textContent = `${margemPct.toFixed(1).replace(".", ",")}% sobre vendas`;
 
-  kpiReceber.textContent = formatBRL(receber);
+  animateCurrencyValue(kpiReceber, receber);
   kpiReceberCount.textContent = `${receberCount} ${receberCount === 1 ? "pendente" : "pendentes"}`;
 }
 
@@ -947,12 +973,13 @@ function renderEntriesList(monthEntries) {
   };
 
   entriesList.innerHTML = filtered
-    .map((item) => {
+    .map((item, idx) => {
       const type = item.type || "venda";
+      const delayStyle = `style="--item-delay:${Math.min(idx * 0.045, 0.45).toFixed(3)}s"`;
       const dateFormatted = item.date ? item.date.split("-").reverse().join("/") : "";
       const authorBadge = item.authorName ? ` · por ${escapeHTML(item.authorName)}` : "";
       return `
-        <article class="entry-item" data-id="${escapeHTML(item.id)}">
+        <article class="entry-item" ${delayStyle} data-id="${escapeHTML(item.id)}">
           <div class="entry-head">
             <div class="entry-tags">
               <span class="tag tag-${escapeHTML(type)}">${labels[type] || type}</span>
@@ -1320,7 +1347,8 @@ function renderRelatorioMensal() {
   }
 
   salesItemsList.innerHTML = filtered
-    .map((item) => {
+    .map((item, idx) => {
+      const delayStyle = `style="--item-delay:${Math.min(idx * 0.045, 0.45).toFixed(3)}s"`;
       const qty = Number(item.qty || 0);
       const rev = Number(item.revenue ?? qty * Number(item.unitPrice || 0));
       const cost = Number(item.costTotal ?? qty * Number(item.unitCost || 0));
@@ -1329,7 +1357,7 @@ function renderRelatorioMensal() {
       const profitClass = profit >= 0 ? "profit-pos" : "profit-neg";
 
       return `
-        <article class="entry-item" data-id="${escapeHTML(item.id)}">
+        <article class="entry-item" ${delayStyle} data-id="${escapeHTML(item.id)}">
           <div class="entry-head">
             <div class="entry-tags">
               <span class="tag tag-${profit >= 0 ? "profit-pos" : "profit-neg"}">Lucro: ${formatBRL(profit)}</span>
@@ -1548,10 +1576,11 @@ function renderUsersList() {
   }
 
   usersListEl.innerHTML = list
-    .map((u) => {
+    .map((u, idx) => {
+      const delayStyle = `style="--item-delay:${Math.min(idx * 0.05, 0.4).toFixed(3)}s"`;
       const roleText = u.role === "operador" ? "Operador" : "Administrador Full";
       return `
-        <div class="user-card">
+        <div class="user-card" ${delayStyle}>
           <div>
             <strong>${escapeHTML(u.name)}</strong>
             <span>${escapeHTML(u.email)} · ${escapeHTML(roleText)}</span>
