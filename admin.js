@@ -289,6 +289,119 @@ document.querySelectorAll("[data-goto-section]").forEach((btn) => {
   });
 });
 
+let saleLineCounter = 0;
+
+function createSaleLineElement(initial = {}) {
+  saleLineCounter += 1;
+  const lineId = saleLineCounter;
+  const qtyVal = initial.qty ? String(initial.qty).replace(".", ",") : "";
+  const weightVal = initial.weight === "100g" ? "100g" : "50g";
+  const sellVal = initial.unitPrice ? String(initial.unitPrice).replace(".", ",") : "";
+  const resellVal =
+    initial.resellPrice !== null && initial.resellPrice !== undefined
+      ? String(initial.resellPrice).replace(".", ",")
+      : "";
+  const costVal = initial.unitCost ? String(initial.unitCost).replace(".", ",") : "";
+
+  const wrapper = document.createElement("div");
+  wrapper.className = "sale-line-card";
+  wrapper.dataset.lineId = String(lineId);
+
+  wrapper.innerHTML = `
+    <div class="sale-line-top">
+      <span class="sale-line-badge">Item #${lineId}</span>
+      <button type="button" class="btn-remove-line" data-remove-line="${lineId}" title="Remover item">×</button>
+    </div>
+    <div class="row-2">
+      <div>
+        <label for="line-qty-${lineId}">Quantidade de pacotes</label>
+        <input id="line-qty-${lineId}" class="line-qty" type="text" inputmode="numeric" placeholder="Ex: 20" value="${escapeHTML(qtyVal)}">
+      </div>
+      <div>
+        <label for="line-weight-${lineId}">Pacote (50g ou 100g)</label>
+        <select id="line-weight-${lineId}" class="line-weight">
+          <option value="50g" ${weightVal === "50g" ? "selected" : ""}>50g</option>
+          <option value="100g" ${weightVal === "100g" ? "selected" : ""}>100g</option>
+        </select>
+      </div>
+    </div>
+    <div class="row-2">
+      <div>
+        <label for="line-price-${lineId}">Valor que estou vendendo (R$)</label>
+        <input id="line-price-${lineId}" class="line-price" type="text" inputmode="decimal" placeholder="Ex: 5,00" value="${escapeHTML(sellVal)}">
+      </div>
+      <div>
+        <label for="line-resell-${lineId}">Por quanto o cliente vai vender (R$)</label>
+        <input id="line-resell-${lineId}" class="line-resell" type="text" inputmode="decimal" placeholder="Ex: 8,00" value="${escapeHTML(resellVal)}">
+      </div>
+    </div>
+    <div class="row-2">
+      <div>
+        <label for="line-cost-${lineId}">Seu custo un. (opcional)</label>
+        <input id="line-cost-${lineId}" class="line-cost" type="text" inputmode="decimal" placeholder="Ex: 2,50" value="${escapeHTML(costVal)}">
+      </div>
+      <div class="pack-subtotal-box line-summary-box">
+        <span>Subtotal: <b>R$ 0,00</b></span>
+        <small>Lucro que o cliente terá: <b>—</b></small>
+      </div>
+    </div>
+  `;
+
+  wrapper.querySelectorAll("input, select").forEach((inp) => {
+    inp.addEventListener("input", updateCaixaSalePreview);
+    inp.addEventListener("change", updateCaixaSalePreview);
+  });
+
+  return wrapper;
+}
+
+function syncRemoveButtonsState() {
+  const container = document.querySelector("#sale-lines-container");
+  if (!container) return;
+  const cards = container.querySelectorAll(".sale-line-card");
+  cards.forEach((card, idx) => {
+    const badge = card.querySelector(".sale-line-badge");
+    if (badge) badge.textContent = `Item #${idx + 1}`;
+    const btn = card.querySelector(".btn-remove-line");
+    if (btn) btn.hidden = cards.length <= 1;
+  });
+}
+
+function addSaleLine(initial = {}) {
+  const container = document.querySelector("#sale-lines-container");
+  if (!container) return;
+  container.appendChild(createSaleLineElement(initial));
+  syncRemoveButtonsState();
+  updateCaixaSalePreview();
+}
+
+function resetSaleLines(items = [{}]) {
+  const container = document.querySelector("#sale-lines-container");
+  if (!container) return;
+  container.innerHTML = "";
+  saleLineCounter = 0;
+  const list = Array.isArray(items) && items.length > 0 ? items : [{}];
+  list.forEach((it) => addSaleLine(it));
+}
+
+document.querySelector("#btn-add-sale-line")?.addEventListener("click", () => {
+  const container = document.querySelector("#sale-lines-container");
+  const existingWeights = [...(container?.querySelectorAll(".line-weight") || [])].map((s) => s.value);
+  const nextWeight = existingWeights.includes("50g") && !existingWeights.includes("100g") ? "100g" : "50g";
+  addSaleLine({ weight: nextWeight });
+});
+
+document.querySelector("#sale-lines-container")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-remove-line]");
+  if (!btn) return;
+  const card = btn.closest(".sale-line-card");
+  if (card) {
+    card.remove();
+    syncRemoveButtonsState();
+    updateCaixaSalePreview();
+  }
+});
+
 function setFormType(type) {
   selectedType = type;
   document.querySelectorAll(".type-tabs button").forEach((btn) => {
@@ -297,10 +410,122 @@ function setFormType(type) {
     btn.setAttribute("aria-pressed", String(active));
   });
 
-  const isClientSale = type === "venda" || type === "receber";
-  entryClientSelectWrap.hidden = !isClientSale;
-  entryClientSelect.required = isClientSale;
-  entrySupplierWrap.hidden = isClientSale;
+  const isPackSale = type === "venda" || type === "receber";
+  const packsWrap = document.querySelector("#caixa-packs-wrap");
+  const amountWrap = document.querySelector("#entry-amount-wrap");
+
+  if (packsWrap) packsWrap.hidden = !isPackSale;
+  if (amountWrap) amountWrap.hidden = isPackSale;
+  if (entryAmount) entryAmount.required = !isPackSale;
+
+  entryClientSelectWrap.hidden = !isPackSale;
+  entryClientSelect.required = isPackSale;
+  entrySupplierWrap.hidden = isPackSale;
+  updateCaixaSalePreview();
+}
+
+function getCaixaPackMetrics() {
+  const cards = [...(document.querySelectorAll("#sale-lines-container .sale-line-card") || [])];
+  const lines = [];
+
+  let q50 = 0, p50 = 0, c50 = 0, r50 = null, r50Raw = "";
+  let q100 = 0, p100 = 0, c100 = 0, r100 = null, r100Raw = "";
+
+  let totalRev = 0;
+  let totalCost = 0;
+  let totalProfit = 0;
+  let totalPacks = 0;
+  let totalGrams = 0;
+  let hasClientProfit = false;
+  let clientProfitTotal = 0;
+
+  cards.forEach((card) => {
+    const qty = Math.max(0, parseBRLAmount(card.querySelector(".line-qty")?.value) || 0);
+    const weight = card.querySelector(".line-weight")?.value === "100g" ? "100g" : "50g";
+    const unitPrice = Math.max(0, parseBRLAmount(card.querySelector(".line-price")?.value) || 0);
+    const resellRaw = (card.querySelector(".line-resell")?.value || "").trim();
+    const resellPrice = resellRaw !== "" ? parseBRLAmount(resellRaw) : null;
+    const unitCost = Math.max(0, parseBRLAmount(card.querySelector(".line-cost")?.value) || 0);
+
+    const subtotal = qty * unitPrice;
+    const cost = qty * unitCost;
+    const profit = subtotal - cost;
+    const clientProfit = qty > 0 && resellPrice !== null && Number.isFinite(resellPrice)
+      ? qty * (resellPrice - unitPrice)
+      : null;
+
+    const subBox = card.querySelector(".line-summary-box");
+    if (subBox) {
+      const cliHtml = clientProfit !== null
+        ? `Lucro que o cliente terá: <b class="${clientProfit >= 0 ? "profit-pos" : "profit-neg"}">${formatBRL(clientProfit)}</b>`
+        : `Lucro que o cliente terá: <b>—</b>`;
+      subBox.innerHTML = `<span>Subtotal (${escapeHTML(weight)}): <b>${formatBRL(subtotal)}</b></span><small>${cliHtml}</small>`;
+    }
+
+    lines.push({ qty, weight, unitPrice, resellRaw, resellPrice, unitCost, subtotal, cost, profit, clientProfit });
+
+    if (qty > 0) {
+      totalPacks += qty;
+      totalGrams += qty * (weight === "100g" ? 100 : 50);
+      totalRev += subtotal;
+      totalCost += cost;
+      totalProfit += profit;
+
+      if (clientProfit !== null) {
+        hasClientProfit = true;
+        clientProfitTotal += clientProfit;
+      }
+
+      if (weight === "50g") {
+        q50 += qty;
+        p50 = unitPrice;
+        c50 = unitCost;
+        if (resellRaw !== "") {
+          r50Raw = resellRaw;
+          r50 = resellPrice;
+        }
+      } else {
+        q100 += qty;
+        p100 = unitPrice;
+        c100 = unitCost;
+        if (resellRaw !== "") {
+          r100Raw = resellRaw;
+          r100 = resellPrice;
+        }
+      }
+    }
+  });
+
+  const activeLines = lines.filter((l) => l.qty > 0);
+  const summaryPacks = activeLines.length > 0
+    ? activeLines.map((l) => `${formatNumberBR(l.qty, 0)}x ${l.weight}`).join(" + ")
+    : "";
+
+  return {
+    lines,
+    q50, p50, c50, r50, r50Raw,
+    q100, p100, c100, r100, r100Raw,
+    totalRev, totalCost, totalProfit, totalPacks, totalGrams,
+    hasClientProfit,
+    clientProfitTotal: hasClientProfit ? clientProfitTotal : null,
+    summaryPacks
+  };
+}
+
+function updateCaixaSalePreview() {
+  const m = getCaixaPackMetrics();
+  const previewBox = document.querySelector("#caixa-sale-preview");
+  if (!previewBox) return;
+
+  previewBox.innerHTML = `
+    <span>Total da Venda: <b>${formatBRL(m.totalRev)}</b></span>
+    <span>Seu Lucro: <b class="${m.totalProfit >= 0 ? "profit-pos" : "profit-neg"}">${formatBRL(m.totalProfit)}</b></span>
+    <span class="client-profit-highlight">Lucro que o Cliente Terá: ${
+      m.hasClientProfit
+        ? `<b class="${m.clientProfitTotal >= 0 ? "profit-pos" : "profit-neg"}">${formatBRL(m.clientProfitTotal)}</b>`
+        : `<b>—</b>`
+    }</span>
+  `;
 }
 
 document.querySelectorAll(".type-tabs button").forEach((btn) => {
@@ -723,10 +948,11 @@ function populateClientSelects(selectedClientId = "") {
   };
 
   const prevEntryVal = selectedClientId || entryClientSelect.value;
-  const prevSaleVal = selectedClientId || saleClientSelect.value;
-
   entryClientSelect.innerHTML = buildOptions(prevEntryVal);
-  saleClientSelect.innerHTML = buildOptions(prevSaleVal);
+  if (saleClientSelect) {
+    const prevSaleVal = selectedClientId || saleClientSelect.value;
+    saleClientSelect.innerHTML = buildOptions(prevSaleVal);
+  }
 }
 
 function resetClientForm() {
@@ -846,7 +1072,7 @@ clientsListEl.addEventListener("click", async (e) => {
     populateClientSelects(client.id);
     setFormType("venda");
     activateSection("caixa", true);
-    entryAmount.focus();
+    document.querySelector(".line-qty")?.focus();
   } else if (action === "edit") {
     editingClientId = client.id;
     clientFormTitle.textContent = "Editar cliente";
@@ -900,7 +1126,7 @@ function updateStorageMonitor() {
     <span>Documentos: <b>${totalDocs}</b></span>
     <span>Caixa: <b>${allEntries.length}</b></span>
     <span>Clientes: <b>${allClients.length}</b></span>
-    <span>Materiais: <b>${allSalesItems.length}</b></span>
+    <span>Vendas Detalhadas: <b>${allSalesItems.length}</b></span>
     <span>Usuários: <b>${allAdmins.length}</b></span>
   `;
 }
@@ -981,11 +1207,17 @@ function renderEntriesList(monthEntries) {
       const type = item.type || "venda";
       const dateFormatted = item.date ? item.date.split("-").reverse().join("/") : "";
       const authorBadge = item.authorName ? ` · por ${escapeHTML(item.authorName)}` : "";
+      const clientProfitBadge =
+        item.clientProfitTotal !== undefined && item.clientProfitTotal !== null
+          ? `<span class="tag tag-receber">Lucro que o Cliente Terá: ${formatBRL(item.clientProfitTotal)}</span>`
+          : "";
+
       return `
         <article class="entry-item" data-id="${escapeHTML(item.id)}">
           <div class="entry-head">
             <div class="entry-tags">
               <span class="tag tag-${escapeHTML(type)}">${labels[type] || type}</span>
+              ${clientProfitBadge}
               <span class="entry-date">${escapeHTML(dateFormatted)}${authorBadge}</span>
             </div>
             <strong class="entry-amount">${formatBRL(item.amount)}</strong>
@@ -1017,15 +1249,17 @@ function renderCaixa() {
 
 function resetEntryForm() {
   editingId = null;
-  formTitle.textContent = "Novo lançamento";
+  editingSaleId = null;
+  formTitle.textContent = "Novo lançamento no Caixa";
   btnSaveEntry.textContent = "Salvar lançamento ↗";
   btnCancelEdit.hidden = true;
-  entryAmount.value = "";
+  if (entryAmount) entryAmount.value = "";
   entryDate.value = getTodayISO();
   entryTitle.value = "";
   entryClientSelect.value = "";
   entryParty.value = "";
   entryNotes.value = "";
+  resetSaleLines([{}]);
   setFormType("venda");
 }
 
@@ -1038,32 +1272,12 @@ entryForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!currentUser) return;
 
-  const amount = parseBRLAmount(entryAmount.value);
   const date = entryDate.value;
-  const title = entryTitle.value.trim();
   const notes = entryNotes.value.trim();
+  const authorName = currentProfile ? currentProfile.name : currentUser.email;
 
-  let party = "";
-  let clientId = "";
-
-  if (selectedType === "venda" || selectedType === "receber") {
-    clientId = entryClientSelect.value;
-    const foundClient = allClients.find((c) => c.id === clientId);
-    if (!foundClient) {
-      entryFeedback.textContent = "Selecione um cliente cadastrado antes de salvar a venda.";
-      return;
-    }
-    party = foundClient.name;
-  } else {
-    party = entryParty.value.trim();
-  }
-
-  if (!Number.isFinite(amount) || amount <= 0) {
-    entryFeedback.textContent = "Informe um valor válido maior que zero.";
-    return;
-  }
-  if (!date || !title) {
-    entryFeedback.textContent = "Preencha a data e o título.";
+  if (!date) {
+    entryFeedback.textContent = "Preencha a data do lançamento.";
     return;
   }
 
@@ -1072,35 +1286,178 @@ entryForm.addEventListener("submit", async (e) => {
 
   try {
     const colRef = collection(db, "empresa", "tome", "lancamentos");
-    if (editingId) {
-      await updateDoc(doc(colRef, editingId), {
-        type: selectedType,
-        amount,
+    const salesColRef = collection(db, "empresa", "tome", "vendas_materiais");
+
+    if (selectedType === "venda" || selectedType === "receber") {
+      const clientId = entryClientSelect.value;
+      const foundClient = allClients.find((c) => c.id === clientId);
+      if (!foundClient) {
+        entryFeedback.textContent = "Selecione um cliente cadastrado antes de salvar.";
+        btnSaveEntry.disabled = false;
+        return;
+      }
+
+      const m = getCaixaPackMetrics();
+      if (m.totalPacks <= 0) {
+        entryFeedback.textContent = "Informe a quantidade de pacotes (50g ou 100g).";
+        btnSaveEntry.disabled = false;
+        return;
+      }
+
+      for (const l of m.lines) {
+        if (l.qty > 0 && l.unitPrice <= 0) {
+          entryFeedback.textContent = `Informe o valor que você está vendendo para o item de ${l.weight}.`;
+          btnSaveEntry.disabled = false;
+          return;
+        }
+        if (l.resellRaw !== "" && (!Number.isFinite(l.resellPrice) || l.resellPrice < 0)) {
+          entryFeedback.textContent = `Informe um valor válido de revenda do cliente para o item de ${l.weight}.`;
+          btnSaveEntry.disabled = false;
+          return;
+        }
+      }
+
+      const title = entryTitle.value.trim() || `Pele de Porco (${m.summaryPacks})`;
+      const clientProfitInfo = m.hasClientProfit
+        ? ` · Lucro que o cliente terá: ${formatBRL(m.clientProfitTotal)}`
+        : "";
+      const fullNotes = notes
+        ? `${notes} [${m.summaryPacks} · Seu lucro: ${formatBRL(m.totalProfit)}${clientProfitInfo}]`
+        : `${m.summaryPacks} · Seu lucro: ${formatBRL(m.totalProfit)}${clientProfitInfo}`;
+
+      const saleLinesData = m.lines
+        .filter((l) => l.qty > 0)
+        .map((l) => ({
+          qty: l.qty,
+          weight: l.weight,
+          unitPrice: l.unitPrice,
+          resellPrice: l.resellPrice,
+          unitCost: l.unitCost,
+          subtotal: l.subtotal,
+          profit: l.profit,
+          clientProfit: l.clientProfit
+        }));
+
+      const salePayload = {
+        clientId: foundClient.id,
+        client: foundClient.name,
+        material: title,
+        summaryPacks: m.summaryPacks,
+        lines: saleLinesData,
+        qty: m.totalPacks,
+        totalGrams: m.totalGrams,
+        qty50: m.q50,
+        unitPrice50: m.p50,
+        unitCost50: m.c50,
+        resellPrice50: m.r50,
+        qty100: m.q100,
+        unitPrice100: m.p100,
+        unitCost100: m.c100,
+        resellPrice100: m.r100,
+        clientProfitTotal: m.clientProfitTotal,
+        unit: "pacotes",
         date,
-        title,
-        party,
-        clientId,
+        revenue: m.totalRev,
+        costTotal: m.totalCost,
+        profit: m.totalProfit,
         notes,
-        updatedBy: currentProfile ? currentProfile.name : currentUser.email,
-        updatedAt: serverTimestamp()
-      });
-      entryFeedback.textContent = "Lançamento atualizado.";
+        authorName
+      };
+
+      if (editingId) {
+        await updateDoc(doc(colRef, editingId), {
+          type: selectedType,
+          amount: m.totalRev,
+          date,
+          title,
+          party: foundClient.name,
+          clientId: foundClient.id,
+          clientProfitTotal: m.clientProfitTotal,
+          notes: fullNotes,
+          updatedBy: authorName,
+          updatedAt: serverTimestamp()
+        });
+        if (editingSaleId) {
+          await updateDoc(doc(salesColRef, editingSaleId), {
+            ...salePayload,
+            updatedAt: serverTimestamp()
+          });
+        } else {
+          await addDoc(salesColRef, {
+            ...salePayload,
+            createdAt: serverTimestamp()
+          });
+        }
+        entryFeedback.textContent = "Venda e lucro do cliente atualizados!";
+      } else {
+        await addDoc(colRef, {
+          type: selectedType,
+          amount: m.totalRev,
+          date,
+          title,
+          party: foundClient.name,
+          clientId: foundClient.id,
+          clientProfitTotal: m.clientProfitTotal,
+          notes: fullNotes,
+          authorId: currentUser.uid,
+          authorName,
+          createdAt: serverTimestamp()
+        });
+        await addDoc(salesColRef, {
+          ...salePayload,
+          createdAt: serverTimestamp()
+        });
+        entryFeedback.textContent = m.hasClientProfit
+          ? `Salvo! Lucro que o cliente terá: ${formatBRL(m.clientProfitTotal)}`
+          : "Salvo no Caixa e no resumo de Material e Lucro!";
+      }
+      resetEntryForm();
     } else {
-      await addDoc(colRef, {
-        type: selectedType,
-        amount,
-        date,
-        title,
-        party,
-        clientId,
-        notes,
-        authorId: currentUser.uid,
-        authorName: currentProfile ? currentProfile.name : currentUser.email,
-        createdAt: serverTimestamp()
-      });
-      entryFeedback.textContent = "Lançamento salvo no banco.";
+      const amount = parseBRLAmount(entryAmount?.value);
+      const title = entryTitle.value.trim();
+      const party = entryParty.value.trim();
+
+      if (!Number.isFinite(amount) || amount <= 0) {
+        entryFeedback.textContent = "Informe um valor válido maior que zero para o gasto.";
+        btnSaveEntry.disabled = false;
+        return;
+      }
+      if (!title) {
+        entryFeedback.textContent = "Preencha a descrição/resumo do gasto.";
+        btnSaveEntry.disabled = false;
+        return;
+      }
+
+      if (editingId) {
+        await updateDoc(doc(colRef, editingId), {
+          type: "gasto",
+          amount,
+          date,
+          title,
+          party,
+          clientId: "",
+          notes,
+          updatedBy: authorName,
+          updatedAt: serverTimestamp()
+        });
+        entryFeedback.textContent = "Gasto atualizado.";
+      } else {
+        await addDoc(colRef, {
+          type: "gasto",
+          amount,
+          date,
+          title,
+          party,
+          clientId: "",
+          notes,
+          authorId: currentUser.uid,
+          authorName,
+          createdAt: serverTimestamp()
+        });
+        entryFeedback.textContent = "Gasto salvo no Caixa e refletido no lucro líquido.";
+      }
+      resetEntryForm();
     }
-    resetEntryForm();
   } catch (err) {
     entryFeedback.textContent = "Erro ao salvar. Verifique as regras do Firestore.";
   } finally {
@@ -1135,16 +1492,51 @@ entriesList.addEventListener("click", async (e) => {
     btnSaveEntry.textContent = "Atualizar lançamento ↗";
     btnCancelEdit.hidden = false;
     setFormType(item.type || "venda");
-    entryAmount.value = String(item.amount || "").replace(".", ",");
     entryDate.value = item.date || getTodayISO();
     entryTitle.value = item.title || "";
+    entryNotes.value = item.notes || "";
+
     if (item.type === "venda" || item.type === "receber") {
       const matched = allClients.find((c) => c.id === item.clientId || c.name === item.party);
       entryClientSelect.value = matched ? matched.id : "";
+      const matchedSale = allSalesItems.find(
+        (s) => s.date === item.date && s.client === item.party && Math.abs(Number(s.revenue) - Number(item.amount)) < 0.02
+      );
+      if (matchedSale) {
+        editingSaleId = matchedSale.id;
+        if (Array.isArray(matchedSale.lines) && matchedSale.lines.length > 0) {
+          resetSaleLines(matchedSale.lines);
+        } else {
+          const fallbackLines = [];
+          if (matchedSale.qty50 > 0) {
+            fallbackLines.push({
+              qty: matchedSale.qty50,
+              weight: "50g",
+              unitPrice: matchedSale.unitPrice50,
+              resellPrice: matchedSale.resellPrice50,
+              unitCost: matchedSale.unitCost50
+            });
+          }
+          if (matchedSale.qty100 > 0) {
+            fallbackLines.push({
+              qty: matchedSale.qty100,
+              weight: "100g",
+              unitPrice: matchedSale.unitPrice100,
+              resellPrice: matchedSale.resellPrice100,
+              unitCost: matchedSale.unitCost100
+            });
+          }
+          resetSaleLines(fallbackLines.length > 0 ? fallbackLines : [{}]);
+        }
+      } else {
+        resetSaleLines([{}]);
+      }
+      updateCaixaSalePreview();
     } else {
+      if (entryAmount) entryAmount.value = String(item.amount || "").replace(".", ",");
       entryParty.value = item.party || "";
     }
-    entryNotes.value = item.notes || "";
+
     entryFeedback.textContent = "";
     entryForm.scrollIntoView({ behavior: "smooth", block: "start" });
   } else if (action === "delete") {
@@ -1156,246 +1548,9 @@ entriesList.addEventListener("click", async (e) => {
   }
 });
 
-function updateSalePreview() {
-  const q50 = Math.max(0, parseBRLAmount(document.querySelector("#sale-qty-50")?.value) || 0);
-  const p50 = Math.max(0, parseBRLAmount(document.querySelector("#sale-price-50")?.value) || 0);
-  const c50 = Math.max(0, parseBRLAmount(document.querySelector("#sale-cost-50")?.value) || 0);
-  const r50Raw = (document.querySelector("#sale-resell-50")?.value || "").trim();
-  const r50 = r50Raw !== "" ? parseBRLAmount(r50Raw) : NaN;
-
-  const q100 = Math.max(0, parseBRLAmount(document.querySelector("#sale-qty-100")?.value) || 0);
-  const p100 = Math.max(0, parseBRLAmount(document.querySelector("#sale-price-100")?.value) || 0);
-  const c100 = Math.max(0, parseBRLAmount(document.querySelector("#sale-cost-100")?.value) || 0);
-  const r100Raw = (document.querySelector("#sale-resell-100")?.value || "").trim();
-  const r100 = r100Raw !== "" ? parseBRLAmount(r100Raw) : NaN;
-
-  const sub50 = q50 * p50;
-  const cost50 = q50 * c50;
-  const profit50 = sub50 - cost50;
-
-  const sub100 = q100 * p100;
-  const cost100 = q100 * c100;
-  const profit100 = sub100 - cost100;
-
-  const totalRev = sub50 + sub100;
-  const totalCost = cost50 + cost100;
-  const totalProfit = profit50 + profit100;
-
-  let clientProfit50 = null;
-  let clientProfit100 = null;
-  if (q50 > 0 && Number.isFinite(r50)) {
-    clientProfit50 = q50 * (r50 - p50);
-  }
-  if (q100 > 0 && Number.isFinite(r100)) {
-    clientProfit100 = q100 * (r100 - p100);
-  }
-
-  const hasAnyClientResell = clientProfit50 !== null || clientProfit100 !== null;
-  const totalClientProfit = (clientProfit50 || 0) + (clientProfit100 || 0);
-
-  const sub50Box = document.querySelector("#sub-50-box");
-  if (sub50Box) {
-    const c50Text = clientProfit50 !== null
-      ? `Lucro cliente 50g: <b class="${clientProfit50 >= 0 ? "profit-pos" : "profit-neg"}">${formatBRL(clientProfit50)}</b>`
-      : `Lucro cliente 50g: <span>—</span>`;
-    sub50Box.innerHTML = `<span>Subtotal 50g: <b>${formatBRL(sub50)}</b></span><small>${c50Text}</small>`;
-  }
-
-  const sub100Box = document.querySelector("#sub-100-box");
-  if (sub100Box) {
-    const c100Text = clientProfit100 !== null
-      ? `Lucro cliente 100g: <b class="${clientProfit100 >= 0 ? "profit-pos" : "profit-neg"}">${formatBRL(clientProfit100)}</b>`
-      : `Lucro cliente 100g: <span>—</span>`;
-    sub100Box.innerHTML = `<span>Subtotal 100g: <b>${formatBRL(sub100)}</b></span><small>${c100Text}</small>`;
-  }
-
-  salePreviewEl.innerHTML = `
-    <span>Total da Venda: <b>${formatBRL(totalRev)}</b></span>
-    <span>Seu Lucro: <b class="${totalProfit >= 0 ? "profit-pos" : "profit-neg"}">${formatBRL(totalProfit)}</b> (Custo: ${formatBRL(totalCost)})</span>
-    <span>Lucro do Cliente: ${
-      hasAnyClientResell
-        ? `<b class="${totalClientProfit >= 0 ? "profit-pos" : "profit-neg"}">${formatBRL(totalClientProfit)}</b>`
-        : `<b>—</b>`
-    }</span>
-  `;
+if (saleItemForm) {
+  saleItemForm.style.display = "none";
 }
-
-[
-  "#sale-qty-50", "#sale-price-50", "#sale-cost-50", "#sale-resell-50",
-  "#sale-qty-100", "#sale-price-100", "#sale-cost-100", "#sale-resell-100"
-].forEach((sel) => {
-  const el = document.querySelector(sel);
-  if (el) el.addEventListener("input", updateSalePreview);
-});
-
-function resetSaleForm() {
-  editingSaleId = null;
-  saleItemFormTitle.textContent = "Registrar venda de pacotes";
-  btnSaveSaleItem.textContent = "Salvar venda de pacotes ↗";
-  btnCancelSaleEdit.hidden = true;
-  saleClientSelect.value = "";
-  saleMaterialInput.value = "";
-  saleDateInput.value = getTodayISO();
-  ["#sale-qty-50", "#sale-price-50", "#sale-cost-50", "#sale-resell-50",
-   "#sale-qty-100", "#sale-price-100", "#sale-cost-100", "#sale-resell-100"].forEach((sel) => {
-    const el = document.querySelector(sel);
-    if (el) el.value = "";
-  });
-  saleNotesInput.value = "";
-  if (saleSyncCaixaCheckbox) {
-    saleSyncCaixaCheckbox.checked = true;
-    saleSyncCaixaCheckbox.disabled = false;
-  }
-  updateSalePreview();
-}
-
-btnCancelSaleEdit.addEventListener("click", () => {
-  resetSaleForm();
-  saleItemFeedback.textContent = "";
-});
-
-saleItemForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  if (!currentUser) return;
-
-  const clientId = saleClientSelect.value;
-  const foundClient = allClients.find((c) => c.id === clientId);
-  const material = saleMaterialInput.value.trim() || "Pele de Porco do Tomé";
-  const date = saleDateInput.value;
-  const notes = saleNotesInput.value.trim();
-  const syncCaixa = Boolean(saleSyncCaixaCheckbox?.checked);
-
-  if (!foundClient) {
-    saleItemFeedback.textContent = "Selecione um cliente cadastrado.";
-    return;
-  }
-  if (!date) {
-    saleItemFeedback.textContent = "Preencha a data da venda.";
-    return;
-  }
-
-  const q50 = Math.max(0, parseBRLAmount(document.querySelector("#sale-qty-50")?.value) || 0);
-  const p50 = Math.max(0, parseBRLAmount(document.querySelector("#sale-price-50")?.value) || 0);
-  const c50 = Math.max(0, parseBRLAmount(document.querySelector("#sale-cost-50")?.value) || 0);
-  const r50Raw = (document.querySelector("#sale-resell-50")?.value || "").trim();
-  const r50 = r50Raw !== "" ? parseBRLAmount(r50Raw) : null;
-
-  const q100 = Math.max(0, parseBRLAmount(document.querySelector("#sale-qty-100")?.value) || 0);
-  const p100 = Math.max(0, parseBRLAmount(document.querySelector("#sale-price-100")?.value) || 0);
-  const c100 = Math.max(0, parseBRLAmount(document.querySelector("#sale-cost-100")?.value) || 0);
-  const r100Raw = (document.querySelector("#sale-resell-100")?.value || "").trim();
-  const r100 = r100Raw !== "" ? parseBRLAmount(r100Raw) : null;
-
-  if (q50 <= 0 && q100 <= 0) {
-    saleItemFeedback.textContent = "Informe a quantidade de pacotes de 50g e/ou 100g.";
-    return;
-  }
-  if ((q50 > 0 && p50 <= 0) || (q100 > 0 && p100 <= 0)) {
-    saleItemFeedback.textContent = "Informe o seu valor unitário para cada tamanho de pacote vendido.";
-    return;
-  }
-  if ((r50Raw !== "" && (!Number.isFinite(r50) || r50 < 0)) || (r100Raw !== "" && (!Number.isFinite(r100) || r100 < 0))) {
-    saleItemFeedback.textContent = "Informe um valor de revenda válido para o cliente.";
-    return;
-  }
-
-  const rev50 = q50 * p50;
-  const cost50 = q50 * c50;
-  const profit50 = rev50 - cost50;
-  const clientProfit50 = q50 > 0 && r50 !== null ? q50 * (r50 - p50) : null;
-
-  const rev100 = q100 * p100;
-  const cost100 = q100 * c100;
-  const profit100 = rev100 - cost100;
-  const clientProfit100 = q100 > 0 && r100 !== null ? q100 * (r100 - p100) : null;
-
-  const totalPacks = q50 + q100;
-  const totalGrams = q50 * 50 + q100 * 100;
-  const revenue = rev50 + rev100;
-  const costTotal = cost50 + cost100;
-  const profit = profit50 + profit100;
-
-  const hasClientProfit = clientProfit50 !== null || clientProfit100 !== null;
-  const clientProfitTotal = hasClientProfit ? (clientProfit50 || 0) + (clientProfit100 || 0) : null;
-
-  const partsDesc = [];
-  if (q50 > 0) partsDesc.push(`${formatNumberBR(q50, 0)}x 50g`);
-  if (q100 > 0) partsDesc.push(`${formatNumberBR(q100, 0)}x 100g`);
-  const summaryPacks = partsDesc.join(" + ");
-
-  btnSaveSaleItem.disabled = true;
-  saleItemFeedback.textContent = "Salvando venda...";
-
-  try {
-    const colRef = collection(db, "empresa", "tome", "vendas_materiais");
-    const authorName = currentProfile ? currentProfile.name : currentUser.email;
-    const payload = {
-      clientId: foundClient.id,
-      client: foundClient.name,
-      material,
-      summaryPacks,
-      qty: totalPacks,
-      totalGrams,
-      qty50: q50,
-      unitPrice50: p50,
-      unitCost50: c50,
-      resellPrice50: r50,
-      clientProfit50,
-      qty100: q100,
-      unitPrice100: p100,
-      unitCost100: c100,
-      resellPrice100: r100,
-      clientProfit100,
-      clientProfitTotal,
-      unit: "pacotes",
-      date,
-      revenue,
-      costTotal,
-      profit,
-      notes,
-      authorName
-    };
-
-    if (editingSaleId) {
-      await updateDoc(doc(colRef, editingSaleId), {
-        ...payload,
-        updatedAt: serverTimestamp()
-      });
-      saleItemFeedback.textContent = "Venda atualizada com sucesso.";
-    } else {
-      await addDoc(colRef, {
-        ...payload,
-        createdAt: serverTimestamp()
-      });
-
-      if (syncCaixa && revenue > 0) {
-        const cliNote = clientProfitTotal !== null ? ` · Lucro cliente: ${formatBRL(clientProfitTotal)}` : "";
-        await addDoc(collection(db, "empresa", "tome", "lancamentos"), {
-          type: "venda",
-          amount: revenue,
-          date,
-          title: `${material} (${summaryPacks})`,
-          party: foundClient.name,
-          clientId: foundClient.id,
-          notes: notes
-            ? `${notes} [Seu lucro: ${formatBRL(profit)}${cliNote}]`
-            : `Venda de pacotes (${summaryPacks}) · Seu lucro: ${formatBRL(profit)}${cliNote}`,
-          authorId: currentUser.uid,
-          authorName,
-          createdAt: serverTimestamp()
-        });
-        saleItemFeedback.textContent = "Venda registrada e lançada automaticamente no Caixa!";
-      } else {
-        saleItemFeedback.textContent = "Venda registrada com sucesso.";
-      }
-    }
-    resetSaleForm();
-  } catch (err) {
-    saleItemFeedback.textContent = "Erro ao salvar venda: " + (err.code || err.message);
-  } finally {
-    btnSaveSaleItem.disabled = false;
-  }
-});
 
 function renderRelatorioMensal() {
   const monthSales = getFilteredSalesByMonth();
@@ -1413,20 +1568,16 @@ function renderRelatorioMensal() {
   let totalRev = 0;
   let totalCost = 0;
   let totalProfit = 0;
-  let totalClientProfit = 0;
-  let hasAnyClientProfit = false;
-
   const clientMap = new Map();
 
   filtered.forEach((item) => {
-    const q50 = Number(item.qty50 ?? (item.unit === "50g" ? item.qty : 0) ?? 0);
-    const q100 = Number(item.qty100 ?? (item.unit === "100g" ? item.qty : 0) ?? 0);
+    const q50 = Number(item.qty50 ?? 0);
+    const q100 = Number(item.qty100 ?? 0);
     const packs = Number(item.qty ?? (q50 + q100));
     const grams = Number(item.totalGrams ?? (q50 * 50 + q100 * 100));
     const rev = Number(item.revenue ?? 0);
     const cost = Number(item.costTotal ?? 0);
     const profit = Number(item.profit ?? rev - cost);
-
     const cProf = item.clientProfitTotal !== undefined && item.clientProfitTotal !== null
       ? Number(item.clientProfitTotal)
       : null;
@@ -1436,11 +1587,6 @@ function renderRelatorioMensal() {
     totalRev += rev;
     totalCost += cost;
     totalProfit += profit;
-
-    if (cProf !== null && Number.isFinite(cProf)) {
-      totalClientProfit += cProf;
-      hasAnyClientProfit = true;
-    }
 
     const key = String(item.client || "Cliente não informado").trim();
     const cur = clientMap.get(key) || {
@@ -1467,7 +1613,6 @@ function renderRelatorioMensal() {
     clientMap.set(key, cur);
   });
 
-  // Considera também gastos registrados no Caixa do período para o panorama geral ao longo das vendas e gastos
   const caixaGastos = monthEntries
     .filter((e) => e.type === "gasto")
     .reduce((acc, e) => acc + Number(e.amount || 0), 0);
@@ -1510,8 +1655,6 @@ function renderRelatorioMensal() {
 
   salesItemsList.innerHTML = filtered
     .map((item) => {
-      const q50 = Number(item.qty50 ?? 0);
-      const q100 = Number(item.qty100 ?? 0);
       const rev = Number(item.revenue ?? 0);
       const cost = Number(item.costTotal ?? 0);
       const profit = Number(item.profit ?? rev - cost);
@@ -1523,19 +1666,29 @@ function renderRelatorioMensal() {
       const profitClass = profit >= 0 ? "profit-pos" : "profit-neg";
       const summary = item.summaryPacks || `${formatNumberBR(item.qty || 0, 0)} pct`;
 
-      const details50 = q50 > 0
-        ? `50g: ${formatNumberBR(q50, 0)} pct × ${formatBRL(item.unitPrice50)}` +
-          (item.resellPrice50 !== null && item.resellPrice50 !== undefined
-            ? ` (Revenda cliente: ${formatBRL(item.resellPrice50)} → Lucro cliente: ${formatBRL(q50 * (Number(item.resellPrice50) - Number(item.unitPrice50)))})`
-            : "")
-        : "";
-
-      const details100 = q100 > 0
-        ? `100g: ${formatNumberBR(q100, 0)} pct × ${formatBRL(item.unitPrice100)}` +
-          (item.resellPrice100 !== null && item.resellPrice100 !== undefined
-            ? ` (Revenda cliente: ${formatBRL(item.resellPrice100)} → Lucro cliente: ${formatBRL(q100 * (Number(item.resellPrice100) - Number(item.unitPrice100)))})`
-            : "")
-        : "";
+      let linesDetailHtml = "";
+      if (Array.isArray(item.lines) && item.lines.length > 0) {
+        linesDetailHtml = item.lines
+          .map((l) => {
+            const cProfitLine = l.resellPrice !== null && l.resellPrice !== undefined
+              ? ` · Lucro que o cliente terá: ${formatBRL(Number(l.qty) * (Number(l.resellPrice) - Number(l.unitPrice)))}`
+              : "";
+            const resellText = l.resellPrice !== null && l.resellPrice !== undefined
+              ? ` · Revenda cliente: ${formatBRL(l.resellPrice)}`
+              : "";
+            return `<span>${formatNumberBR(l.qty, 0)} pct (${escapeHTML(l.weight)}) × ${formatBRL(l.unitPrice)}${resellText}${cProfitLine}</span>`;
+          })
+          .join("");
+      } else {
+        const q50 = Number(item.qty50 ?? 0);
+        const q100 = Number(item.qty100 ?? 0);
+        if (q50 > 0) {
+          linesDetailHtml += `<span>${formatNumberBR(q50, 0)} pct (50g) × ${formatBRL(item.unitPrice50)}</span>`;
+        }
+        if (q100 > 0) {
+          linesDetailHtml += `<span>${formatNumberBR(q100, 0)} pct (100g) × ${formatBRL(item.unitPrice100)}</span>`;
+        }
+      }
 
       return `
         <article class="entry-item" data-id="${escapeHTML(item.id)}">
@@ -1544,7 +1697,7 @@ function renderRelatorioMensal() {
               <span class="tag tag-${profit >= 0 ? "profit-pos" : "profit-neg"}">Seu Lucro: ${formatBRL(profit)}</span>
               ${
                 cProf !== null && Number.isFinite(cProf)
-                  ? `<span class="tag tag-receber">Lucro Cliente: ${formatBRL(cProf)}</span>`
+                  ? `<span class="tag tag-receber">Lucro que o Cliente Terá: ${formatBRL(cProf)}</span>`
                   : ""
               }
               <span class="entry-date">${escapeHTML(dateFmt)}</span>
@@ -1554,14 +1707,12 @@ function renderRelatorioMensal() {
           <h4 class="entry-title">${escapeHTML(item.material || "Pele de Porco")} — ${escapeHTML(summary)}</h4>
           <div class="entry-party">Cliente: ${escapeHTML(item.client)}</div>
           <div class="entry-metrics-line">
-            ${details50 ? `<span>${escapeHTML(details50)}</span>` : ""}
-            ${details100 ? `<span>${escapeHTML(details100)}</span>` : ""}
+            ${linesDetailHtml}
             <span>Seu Custo: ${formatBRL(cost)}</span>
             <span class="${profitClass}">Seu Lucro Líquido: ${formatBRL(profit)}</span>
           </div>
           ${item.notes ? `<p class="entry-notes">${escapeHTML(item.notes)}</p>` : ""}
           <div class="entry-actions">
-            <button class="btn-small" type="button" data-sale-action="edit" data-id="${escapeHTML(item.id)}">Editar</button>
             <button class="btn-small delete" type="button" data-sale-action="delete" data-id="${escapeHTML(item.id)}">Excluir</button>
           </div>
         </article>
@@ -1573,48 +1724,12 @@ function renderRelatorioMensal() {
 salesItemsList.addEventListener("click", async (e) => {
   const btn = e.target.closest("button[data-sale-action]");
   if (!btn || !currentUser) return;
-
-  const action = btn.dataset.saleAction;
-  const id = btn.dataset.id;
-  const item = allSalesItems.find((x) => x.id === id);
-  if (!item) return;
-
-  const docRef = doc(db, "empresa", "tome", "vendas_materiais", id);
-
-  if (action === "edit") {
-    editingSaleId = item.id;
-    saleItemFormTitle.textContent = "Editar venda de pacotes";
-    btnSaveSaleItem.textContent = "Atualizar venda ↗";
-    btnCancelSaleEdit.hidden = false;
-    const matched = allClients.find((c) => c.id === item.clientId || c.name === item.client);
-    saleClientSelect.value = matched ? matched.id : "";
-    saleMaterialInput.value = item.material || "";
-    saleDateInput.value = item.date || getTodayISO();
-
-    document.querySelector("#sale-qty-50").value = item.qty50 ? String(item.qty50).replace(".", ",") : "";
-    document.querySelector("#sale-price-50").value = item.unitPrice50 ? String(item.unitPrice50).replace(".", ",") : "";
-    document.querySelector("#sale-cost-50").value = item.unitCost50 ? String(item.unitCost50).replace(".", ",") : "";
-    document.querySelector("#sale-resell-50").value =
-      item.resellPrice50 !== null && item.resellPrice50 !== undefined ? String(item.resellPrice50).replace(".", ",") : "";
-
-    document.querySelector("#sale-qty-100").value = item.qty100 ? String(item.qty100).replace(".", ",") : "";
-    document.querySelector("#sale-price-100").value = item.unitPrice100 ? String(item.unitPrice100).replace(".", ",") : "";
-    document.querySelector("#sale-cost-100").value = item.unitCost100 ? String(item.unitCost100).replace(".", ",") : "";
-    document.querySelector("#sale-resell-100").value =
-      item.resellPrice100 !== null && item.resellPrice100 !== undefined ? String(item.resellPrice100).replace(".", ",") : "";
-
-    saleNotesInput.value = item.notes || "";
-    if (saleSyncCaixaCheckbox) {
-      saleSyncCaixaCheckbox.checked = false;
-      saleSyncCaixaCheckbox.disabled = true;
-    }
-    saleItemFeedback.textContent = "";
-    updateSalePreview();
-    saleItemForm.scrollIntoView({ behavior: "smooth", block: "start" });
-  } else if (action === "delete") {
+  if (btn.dataset.saleAction === "delete") {
+    const id = btn.dataset.id;
+    const item = allSalesItems.find((x) => x.id === id);
+    if (!item) return;
     if (window.confirm(`Excluir venda de "${item.summaryPacks || item.material}" para "${item.client}"?`)) {
-      if (editingSaleId === id) resetSaleForm();
-      await deleteDoc(docRef);
+      await deleteDoc(doc(db, "empresa", "tome", "vendas_materiais", id));
     }
   }
 });
@@ -1625,12 +1740,7 @@ btnExportReportCsv.addEventListener("click", () => {
     "Data",
     "Cliente",
     "Descricao",
-    "Pacotes_50g",
-    "Valor_Un_50g",
-    "Revenda_Cliente_50g",
-    "Pacotes_100g",
-    "Valor_Un_100g",
-    "Revenda_Cliente_100g",
+    "Itens",
     "Total_Venda",
     "Custo_Total",
     "Seu_Lucro",
@@ -1650,12 +1760,7 @@ btnExportReportCsv.addEventListener("click", () => {
         r.date || "",
         `"${String(r.client || "").replace(/"/g, '""')}"`,
         `"${String(r.material || "").replace(/"/g, '""')}"`,
-        String(Number(r.qty50 || 0)).replace(".", ","),
-        String(Number(r.unitPrice50 || 0).toFixed(2)).replace(".", ","),
-        r.resellPrice50 !== null && r.resellPrice50 !== undefined ? String(Number(r.resellPrice50).toFixed(2)).replace(".", ",") : "",
-        String(Number(r.qty100 || 0)).replace(".", ","),
-        String(Number(r.unitPrice100 || 0).toFixed(2)).replace(".", ","),
-        r.resellPrice100 !== null && r.resellPrice100 !== undefined ? String(Number(r.resellPrice100).toFixed(2)).replace(".", ",") : "",
+        `"${String(r.summaryPacks || "").replace(/"/g, '""')}"`,
         String(rev.toFixed(2)).replace(".", ","),
         String(cost.toFixed(2)).replace(".", ","),
         String(profit.toFixed(2)).replace(".", ","),
@@ -1679,7 +1784,7 @@ btnPrintReport.addEventListener("click", () => {
 
 btnExportCsv.addEventListener("click", () => {
   const rows = getFilteredEntriesByMonth();
-  const header = ["Tipo", "Data", "Valor", "Titulo", "Cliente_Comercio", "Lancado_Por", "Anotacoes"];
+  const header = ["Tipo", "Data", "Valor", "Titulo", "Cliente_Comercio", "Lucro_Cliente", "Lancado_Por", "Anotacoes"];
   const lines = [
     header.join(";"),
     ...rows.map((r) =>
@@ -1689,6 +1794,7 @@ btnExportCsv.addEventListener("click", () => {
         String(Number(r.amount || 0).toFixed(2)).replace(".", ","),
         `"${String(r.title || "").replace(/"/g, '""')}"`,
         `"${String(r.party || "").replace(/"/g, '""')}"`,
+        r.clientProfitTotal !== null && r.clientProfitTotal !== undefined ? String(Number(r.clientProfitTotal).toFixed(2)).replace(".", ",") : "",
         `"${String(r.authorName || "").replace(/"/g, '""')}"`,
         `"${String(r.notes || "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`
       ].join(";")
@@ -1796,7 +1902,8 @@ function renderUsersList() {
     .join("");
 }
 
+resetSaleLines([{}]);
 setFormType("venda");
 populateClientSelects();
-updateSalePreview();
+updateCaixaSalePreview();
 renderUsersList();

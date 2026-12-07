@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#49200f">
   <title>Área Interna | Pele de Porco do Tomé</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2349200f'/%3E%3Crect x='4' y='4' width='56' height='56' rx='10' fill='none' stroke='%23f3ae43' stroke-width='2.5' stroke-dasharray='4 3'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia, serif' font-weight='bold' font-size='36' fill='%23f9e8c6'%3ET%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="admin.css?v=10">
+  <link rel="stylesheet" href="admin.css?v=12">
 </head>
 <body>
   <div id="welcome-overlay" aria-hidden="true" style="display:none;position:fixed;inset:0;z-index:2147483647;">
@@ -127,40 +127,40 @@
       </div>
 
       <nav class="section-tabs" role="tablist" aria-label="Seções do painel interno">
-        <button type="button" class="section-tab active" data-section="caixa" aria-selected="true">Caixa e Vendas</button>
+        <button type="button" class="section-tab active" data-section="caixa" aria-selected="true">Caixa, Vendas e Lucro</button>
         <button type="button" class="section-tab" data-section="clientes" aria-selected="false">Novo Cliente</button>
-        <button type="button" class="section-tab" data-section="relatorio" aria-selected="false">Material e Lucro</button>
         <button type="button" class="section-tab" data-section="usuarios" id="tab-usuarios" aria-selected="false">Usuários</button>
       </nav>
 
       <div class="tab-panel active" id="panel-caixa">
         <div class="work-grid">
           <form class="entry-form" id="entry-form">
-            <h3 id="form-title">Novo lançamento</h3>
+            <h3 id="form-title">Novo lançamento no Caixa</h3>
 
             <div class="type-tabs" role="group" aria-label="Tipo de lançamento">
-              <button type="button" data-type="venda" class="active" aria-pressed="true">Venda</button>
-              <button type="button" data-type="gasto" aria-pressed="false">Gasto</button>
+              <button type="button" data-type="venda" class="active" aria-pressed="true">Venda de Pacotes</button>
               <button type="button" data-type="receber" aria-pressed="false">A Receber</button>
+              <button type="button" data-type="gasto" aria-pressed="false">Gasto</button>
             </div>
 
             <div class="row-2">
               <div>
-                <label for="entry-amount">Valor (R$)</label>
-                <input id="entry-amount" type="text" inputmode="decimal" required placeholder="Ex: 150,00">
-              </div>
-              <div>
                 <label for="entry-date">Data</label>
                 <input id="entry-date" type="date" required>
               </div>
+              <div id="entry-amount-wrap" hidden>
+                <label for="entry-amount">Valor (R$)</label>
+                <input id="entry-amount" type="text" inputmode="decimal" placeholder="Ex: 150,00">
+              </div>
+              <div id="entry-title-wrap">
+                <label for="entry-title">Descrição / Resumo</label>
+                <input id="entry-title" type="text" maxlength="120" placeholder="Ex: Pele de Porco / Óleo e sal">
+              </div>
             </div>
-
-            <label for="entry-title">Título / Resumo</label>
-            <input id="entry-title" type="text" maxlength="120" required placeholder="Ex: 20 pacotes revenda ou óleo/sal">
 
             <div id="entry-client-select-wrap">
               <label for="entry-client-select">Cliente cadastrado</label>
-              <select id="entry-client-select" required>
+              <select id="entry-client-select">
                 <option value="">Selecione um cliente cadastrado...</option>
               </select>
               <button type="button" class="btn-inline-link" data-goto-section="clientes">+ Cadastrar novo cliente</button>
@@ -171,8 +171,23 @@
               <input id="entry-party" type="text" maxlength="120" placeholder="Opcional — ex: Atacadão / Açougue">
             </div>
 
+            <div id="caixa-packs-wrap">
+              <div class="sale-lines-header">
+                <span>Itens do pedido (50g ou 100g)</span>
+                <button type="button" class="btn-add-line" id="btn-add-sale-line" title="Adicionar outro tamanho de pacote no mesmo pedido">+ Adicionar item</button>
+              </div>
+
+              <div id="sale-lines-container"></div>
+
+              <div class="sale-preview" id="caixa-sale-preview">
+                <span>Total da Venda: <b>R$ 0,00</b></span>
+                <span>Seu Lucro: <b>R$ 0,00</b></span>
+                <span class="client-profit-highlight">Lucro que o Cliente Terá: <b>—</b></span>
+              </div>
+            </div>
+
             <label for="entry-notes">Anotações em texto</label>
-            <textarea id="entry-notes" rows="3" maxlength="2000" placeholder="Detalhes, vencimento, combinação de entrega, observações..."></textarea>
+            <textarea id="entry-notes" rows="2" maxlength="2000" placeholder="Detalhes, vencimento, combinação de entrega, observações..."></textarea>
 
             <div class="form-actions">
               <button class="btn-primary" type="submit" id="btn-save-entry">Salvar lançamento ↗</button>
@@ -197,46 +212,8 @@
             </div>
           </div>
         </div>
-      </div>
-
-      <div class="tab-panel" id="panel-clientes" hidden>
-        <div class="work-grid">
-          <form class="entry-form" id="client-form">
-            <h3 id="client-form-title">Cadastrar novo cliente</h3>
-            <p class="panel-desc-sm">Registre aqui os clientes e comércios. Depois de salvos, eles aparecerão prontos para seleção na hora de registrar uma venda.</p>
-
-            <label for="client-name">Nome do cliente / comércio</label>
-            <input id="client-name" type="text" maxlength="120" required placeholder="Ex: Bar do João / Distribuidora Central">
-
-            <label for="client-phone">Telefone / WhatsApp</label>
-            <input id="client-phone" type="tel" inputmode="tel" maxlength="40" placeholder="Ex: (61) 99999-9999">
-
-            <label for="client-address">Bairro / Endereço / Ponto de entrega</label>
-            <input id="client-address" type="text" maxlength="160" placeholder="Ex: Parque Industrial - Luziânia">
-
-            <label for="client-notes">Observações do cliente</label>
-            <textarea id="client-notes" rows="2" maxlength="800" placeholder="Ex: Compra toda sexta-feira, paga no Pix..."></textarea>
-
-            <div class="form-actions">
-              <button class="btn-primary" type="submit" id="btn-save-client">Salvar cliente ↗</button>
-              <button class="btn-outline" type="button" id="btn-cancel-client-edit" hidden>Cancelar edição</button>
-            </div>
-            <p class="form-feedback" id="client-feedback" aria-live="polite"></p>
-          </form>
-
-          <div class="entries-panel">
-            <div class="toolbar">
-              <h3>Clientes cadastrados (<span id="clients-count">0</span>)</h3>
-              <input class="search-input" id="client-search-input" type="search" placeholder="Buscar cliente por nome, telefone ou bairro...">
-            </div>
-            <div class="entries-list" id="clients-list">
-              <p class="empty-state">Carregando clientes...</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="tab-panel" id="panel-relatorio" hidden>
+      
+      <div class="unified-report-section" id="panel-relatorio" style="margin-top:32px;">
         <div class="report-top-bar">
           <div>
             <h3>Material Vendido e Lucro por Cliente</h3>
@@ -408,6 +385,46 @@
         </div>
       </div>
 
+      
+      </div>
+
+      <div class="tab-panel" id="panel-clientes" hidden>
+        <div class="work-grid">
+          <form class="entry-form" id="client-form">
+            <h3 id="client-form-title">Cadastrar novo cliente</h3>
+            <p class="panel-desc-sm">Registre aqui os clientes e comércios. Depois de salvos, eles aparecerão prontos para seleção na hora de registrar uma venda.</p>
+
+            <label for="client-name">Nome do cliente / comércio</label>
+            <input id="client-name" type="text" maxlength="120" required placeholder="Ex: Bar do João / Distribuidora Central">
+
+            <label for="client-phone">Telefone / WhatsApp</label>
+            <input id="client-phone" type="tel" inputmode="tel" maxlength="40" placeholder="Ex: (61) 99999-9999">
+
+            <label for="client-address">Bairro / Endereço / Ponto de entrega</label>
+            <input id="client-address" type="text" maxlength="160" placeholder="Ex: Parque Industrial - Luziânia">
+
+            <label for="client-notes">Observações do cliente</label>
+            <textarea id="client-notes" rows="2" maxlength="800" placeholder="Ex: Compra toda sexta-feira, paga no Pix..."></textarea>
+
+            <div class="form-actions">
+              <button class="btn-primary" type="submit" id="btn-save-client">Salvar cliente ↗</button>
+              <button class="btn-outline" type="button" id="btn-cancel-client-edit" hidden>Cancelar edição</button>
+            </div>
+            <p class="form-feedback" id="client-feedback" aria-live="polite"></p>
+          </form>
+
+          <div class="entries-panel">
+            <div class="toolbar">
+              <h3>Clientes cadastrados (<span id="clients-count">0</span>)</h3>
+              <input class="search-input" id="client-search-input" type="search" placeholder="Buscar cliente por nome, telefone ou bairro...">
+            </div>
+            <div class="entries-list" id="clients-list">
+              <p class="empty-state">Carregando clientes...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="tab-panel" id="panel-usuarios" hidden>
         <div class="work-grid">
           <form class="entry-form" id="create-user-form">
@@ -447,6 +464,6 @@
     </section>
   </main>
 
-  <script type="module" src="admin.js?v=10"></script>
+  <script type="module" src="admin.js?v=12"></script>
 </body>
 </html>
