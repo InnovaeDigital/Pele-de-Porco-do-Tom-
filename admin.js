@@ -278,24 +278,40 @@ onAuthStateChanged(auth, async (user) => {
 });
 
 // Coleção compartilhada entre os dois administradores full: empresa/tome/lancamentos
+function toMillis(val) {
+  if (!val) return 0;
+  if (typeof val.toMillis === "function") return val.toMillis();
+  if (typeof val.seconds === "number") return val.seconds * 1000;
+  const parsed = Date.parse(String(val));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function sortEntries(list) {
+  return [...list].sort((a, b) => {
+    const dateA = String(a.date || "");
+    const dateB = String(b.date || "");
+    if (dateA !== dateB) return dateB.localeCompare(dateA);
+    return toMillis(b.createdAt) - toMillis(a.createdAt);
+  });
+}
+
 function subscribeEntries() {
-  const q = query(
-    collection(db, "empresa", "tome", "lancamentos"),
-    orderBy("date", "desc"),
-    orderBy("createdAt", "desc")
-  );
+  // Consulta simples sem exigir índice composto no Firestore; ordenação feita no cliente
+  const q = query(collection(db, "empresa", "tome", "lancamentos"));
 
   unsubscribeEntries = onSnapshot(
     q,
     (snapshot) => {
-      allEntries = snapshot.docs.map((d) => ({
+      const raw = snapshot.docs.map((d) => ({
         id: d.id,
         ...d.data()
       }));
+      allEntries = sortEntries(raw);
       renderAll();
     },
-    () => {
-      entriesList.innerHTML = `<p class="empty-state">Erro ao carregar anotações do Firestore. Verifique as regras de segurança.</p>`;
+    (err) => {
+      console.error("Erro Firestore lancamentos:", err);
+      entriesList.innerHTML = `<p class="empty-state">Erro ao carregar anotações (${escapeHTML(err.code || "Firestore")}). Verifique as regras de segurança.</p>`;
     }
   );
 }
