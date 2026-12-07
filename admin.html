@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#49200f">
   <title>Área Interna | Pele de Porco do Tomé</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2349200f'/%3E%3Crect x='4' y='4' width='56' height='56' rx='10' fill='none' stroke='%23f3ae43' stroke-width='2.5' stroke-dasharray='4 3'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia, serif' font-weight='bold' font-size='36' fill='%23f9e8c6'%3ET%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="admin.css?v=12">
+  <link rel="stylesheet" href="admin.css?v=14">
 </head>
 <body>
   <div id="welcome-overlay" aria-hidden="true" style="display:none;position:fixed;inset:0;z-index:2147483647;">
@@ -79,7 +79,11 @@
             <span class="storage-title">Armazenamento do Banco de Dados (Firestore · Plano Gratuito 1 GiB)</span>
             <p class="storage-sub" id="storage-detail">Calculando volume de documentos e capacidade...</p>
           </div>
-          <div class="storage-meta">
+          
+<details class="storage-hidden-drawer">
+  <summary class="storage-hidden-summary">Armazenamento do banco (oculto)</summary>
+  <div class="storage-meta">
+    
             <strong id="storage-pct">0,00%</strong>
             <div class="storage-limit-wrap">
               <label for="storage-cap-select" class="sr-only">Capacidade de referência</label>
@@ -90,7 +94,10 @@
                 <option value="10485760">Escala 10 MiB</option>
               </select>
             </div>
-          </div>
+          
+  </div>
+</details>
+
         </div>
         <div class="storage-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="storage-progressbar">
           <div class="storage-bar-fill" id="storage-bar-fill" style="width: 0%;"></div>
@@ -103,28 +110,7 @@
         </div>
       </section>
 
-      <div class="kpi-grid">
-        <article class="kpi-card kpi-sales">
-          <span class="kpi-label">Vendas (Pagas)</span>
-          <strong class="kpi-value" id="kpi-vendas">R$ 0,00</strong>
-          <small id="kpi-vendas-count">0 lançamentos</small>
-        </article>
-        <article class="kpi-card kpi-expense">
-          <span class="kpi-label">Gastos / Custos</span>
-          <strong class="kpi-value" id="kpi-gastos">R$ 0,00</strong>
-          <small id="kpi-gastos-count">0 lançamentos</small>
-        </article>
-        <article class="kpi-card kpi-margin">
-          <span class="kpi-label">Margem Líquida</span>
-          <strong class="kpi-value" id="kpi-margem">R$ 0,00</strong>
-          <small id="kpi-margem-pct">0,0% sobre vendas</small>
-        </article>
-        <article class="kpi-card kpi-receivable">
-          <span class="kpi-label">A Receber</span>
-          <strong class="kpi-value" id="kpi-receber">R$ 0,00</strong>
-          <small id="kpi-receber-count">0 pendentes</small>
-        </article>
-      </div>
+      
 
       <nav class="section-tabs" role="tablist" aria-label="Seções do painel interno">
         <button type="button" class="section-tab active" data-section="caixa" aria-selected="true">Caixa, Vendas e Lucro</button>
@@ -213,179 +199,6 @@
           </div>
         </div>
       
-      <div class="unified-report-section" id="panel-relatorio" style="margin-top:32px;">
-        <div class="report-top-bar">
-          <div>
-            <h3>Material Vendido e Lucro por Cliente</h3>
-            <p class="panel-desc">Selecione um cliente cadastrado e registre quantidade, preço unitário e custo para apurar o lucro líquido por cliente.</p>
-          </div>
-          <div class="report-actions">
-            <button class="btn-outline" id="btn-export-report-csv" type="button">Exportar Relatório CSV ↓</button>
-            <button class="btn-primary btn-inline" id="btn-print-report" type="button">Imprimir / PDF</button>
-          </div>
-        </div>
-
-        <div class="report-kpis">
-          <article class="mini-kpi">
-            <span>Material Vendido (Qtd)</span>
-            <strong id="rep-total-qty">0 un</strong>
-          </article>
-          <article class="mini-kpi">
-            <span>Faturamento Mensal</span>
-            <strong id="rep-total-rev">R$ 0,00</strong>
-          </article>
-          <article class="mini-kpi">
-            <span>Custo do Material</span>
-            <strong id="rep-total-cost">R$ 0,00</strong>
-          </article>
-          <article class="mini-kpi highlight">
-            <span>Lucro do Mês</span>
-            <strong id="rep-total-profit" class="profit-pos">R$ 0,00</strong>
-          </article>
-        </div>
-
-        <div class="report-grid">
-          <form class="entry-form" id="sale-item-form">
-            <h3 id="sale-item-form-title">Registrar venda de pacotes</h3>
-
-            <label for="sale-client">Cliente (apenas cadastrados)</label>
-            <select id="sale-client" required>
-              <option value="">Selecione um cliente cadastrado...</option>
-            </select>
-            <button type="button" class="btn-inline-link" data-goto-section="clientes">+ Cadastrar novo cliente</button>
-
-            <div class="row-2">
-              <div>
-                <label for="sale-date">Data da venda</label>
-                <input id="sale-date" type="date" required>
-              </div>
-              <div>
-                <label for="sale-material">Descrição / Lote (opcional)</label>
-                <input id="sale-material" type="text" maxlength="120" placeholder="Ex: Pele de Porco Crocante">
-              </div>
-            </div>
-
-            <!-- BLOCO 1: PACOTES DE 50g -->
-            <div class="pack-box">
-              <div class="pack-box-head">
-                <span class="pack-badge">PACOTE 50g</span>
-                <small>Opcional — preencha se vendeu 50g</small>
-              </div>
-              <div class="row-3">
-                <div>
-                  <label for="sale-qty-50">Qtd pacotes (50g)</label>
-                  <input id="sale-qty-50" type="text" inputmode="numeric" placeholder="Ex: 20">
-                </div>
-                <div>
-                  <label for="sale-price-50">Seu valor un. (R$)</label>
-                  <input id="sale-price-50" type="text" inputmode="decimal" placeholder="Ex: 5,00">
-                </div>
-                <div>
-                  <label for="sale-cost-50">Seu custo un. (R$)</label>
-                  <input id="sale-cost-50" type="text" inputmode="decimal" placeholder="Ex: 2,50">
-                </div>
-              </div>
-              <div class="row-2">
-                <div>
-                  <label for="sale-resell-50">Revenda do cliente un. (R$)</label>
-                  <input id="sale-resell-50" type="text" inputmode="decimal" placeholder="Ex: 8,00">
-                </div>
-                <div class="pack-subtotal-box" id="sub-50-box">
-                  <span>Subtotal 50g: <b>R$ 0,00</b></span>
-                  <small>Lucro cliente 50g: —</small>
-                </div>
-              </div>
-            </div>
-
-            <!-- BLOCO 2: PACOTES DE 100g -->
-            <div class="pack-box">
-              <div class="pack-box-head">
-                <span class="pack-badge pack-badge-gold">PACOTE 100g</span>
-                <small>Opcional — preencha se vendeu 100g</small>
-              </div>
-              <div class="row-3">
-                <div>
-                  <label for="sale-qty-100">Qtd pacotes (100g)</label>
-                  <input id="sale-qty-100" type="text" inputmode="numeric" placeholder="Ex: 15">
-                </div>
-                <div>
-                  <label for="sale-price-100">Seu valor un. (R$)</label>
-                  <input id="sale-price-100" type="text" inputmode="decimal" placeholder="Ex: 9,00">
-                </div>
-                <div>
-                  <label for="sale-cost-100">Seu custo un. (R$)</label>
-                  <input id="sale-cost-100" type="text" inputmode="decimal" placeholder="Ex: 4,80">
-                </div>
-              </div>
-              <div class="row-2">
-                <div>
-                  <label for="sale-resell-100">Revenda do cliente un. (R$)</label>
-                  <input id="sale-resell-100" type="text" inputmode="decimal" placeholder="Ex: 14,00">
-                </div>
-                <div class="pack-subtotal-box" id="sub-100-box">
-                  <span>Subtotal 100g: <b>R$ 0,00</b></span>
-                  <small>Lucro cliente 100g: —</small>
-                </div>
-              </div>
-            </div>
-
-            <label for="sale-notes">Observações do pedido / entrega</label>
-            <textarea id="sale-notes" rows="2" maxlength="1000" placeholder="Ex: Pago via Pix, entrega na sexta..."></textarea>
-
-            <label class="checkbox-inline" for="sale-sync-caixa" style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:12px;">
-              <input id="sale-sync-caixa" type="checkbox" checked style="width:18px;height:18px;min-height:18px;">
-              <span>Lançar total da venda automaticamente no Caixa</span>
-            </label>
-
-            <div class="sale-preview" id="sale-preview">
-              <span>Total da Venda: <b>R$ 0,00</b></span>
-              <span>Seu Lucro: <b>R$ 0,00</b></span>
-              <span>Lucro do Cliente: <b>—</b></span>
-            </div>
-
-            <div class="form-actions">
-              <button class="btn-primary" type="submit" id="btn-save-sale-item">Salvar venda de pacotes ↗</button>
-              <button class="btn-outline" type="button" id="btn-cancel-sale-edit" hidden>Cancelar edição</button>
-            </div>
-            <p class="form-feedback" id="sale-item-feedback" aria-live="polite"></p>
-          </form>
-
-          <div class="report-right">
-            <div class="entries-panel">
-              <h3>Lucro e volume por cliente</h3>
-              <div class="table-wrap">
-                <table class="data-table" id="client-profit-table">
-                  <thead>
-                    <tr>
-                      <th>Cliente</th>
-                      <th>Qtd</th>
-                      <th>Faturamento</th>
-                      <th>Custo</th>
-                      <th>Lucro</th>
-                      <th>Margem</th>
-                    </tr>
-                  </thead>
-                  <tbody id="client-profit-tbody">
-                    <tr><td colspan="6" class="empty-state">Nenhuma venda registrada no período.</td></tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <div class="entries-panel">
-              <div class="toolbar">
-                <h3>Materiais vendidos no período</h3>
-                <input class="search-input" id="report-search-input" type="search" placeholder="Filtrar cliente ou material...">
-              </div>
-              <div class="entries-list" id="sales-items-list">
-                <p class="empty-state">Carregando materiais vendidos...</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      
       </div>
 
       <div class="tab-panel" id="panel-clientes" hidden>
@@ -462,8 +275,36 @@
         </div>
       </div>
     </section>
-  </main>
+  
+<aside class="floating-kpi-dock" id="floating-kpi-dock" aria-label="Resumo rápido flutuante">
+  <button type="button" class="floating-kpi-toggle" id="btn-toggle-floating-kpis" title="Minimizar/Expandir resumo">Resumo ▾</button>
+  <div class="floating-kpi-body" id="floating-kpi-body">
+    <div class="kpi-grid">
+        <article class="kpi-card kpi-sales">
+          <span class="kpi-label">Vendas (Pagas)</span>
+          <strong class="kpi-value" id="kpi-vendas">R$ 0,00</strong>
+          <small id="kpi-vendas-count">0 lançamentos</small>
+        </article>
+        <article class="kpi-card kpi-expense">
+          <span class="kpi-label">Gastos / Custos</span>
+          <strong class="kpi-value" id="kpi-gastos">R$ 0,00</strong>
+          <small id="kpi-gastos-count">0 lançamentos</small>
+        </article>
+        <article class="kpi-card kpi-margin">
+          <span class="kpi-label">Margem Líquida</span>
+          <strong class="kpi-value" id="kpi-margem">R$ 0,00</strong>
+          <small id="kpi-margem-pct">0,0% sobre vendas</small>
+        </article>
+        <article class="kpi-card kpi-receivable">
+          <span class="kpi-label">A Receber</span>
+          <strong class="kpi-value" id="kpi-receber">R$ 0,00</strong>
+          <small id="kpi-receber-count">0 pendentes</small>
+        </article>
+      </div>
+  </div>
+</aside>
+</main>
 
-  <script type="module" src="admin.js?v=12"></script>
+  <script type="module" src="admin.js?v=14"></script>
 </body>
 </html>

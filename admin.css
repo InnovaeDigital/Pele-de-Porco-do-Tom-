@@ -1434,3 +1434,101 @@ input:focus, textarea:focus, select:focus {
   color: #fff;
   border-color: var(--red);
 }
+
+.floating-kpi-dock {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 450;
+  width: min(350px, calc(100vw - 28px));
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: 4px 4px 0 var(--ink);
+  padding: 8px 10px;
+}
+
+.floating-kpi-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--cream);
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.floating-kpi-body {
+  margin-top: 8px;
+}
+
+.floating-kpi-body.is-collapsed {
+  display: none;
+}
+
+.floating-kpi-dock .kpi-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 0;
+}
+
+.floating-kpi-dock .kpi-card {
+  padding: 8px 10px;
+  border-width: 1.5px;
+  border-radius: 7px;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.floating-kpi-dock .kpi-label {
+  font-size: 9px;
+  margin-bottom: 3px;
+}
+
+.floating-kpi-dock .kpi-value {
+  font-size: 16px;
+}
+
+.floating-kpi-dock .kpi-sub {
+  font-size: 10px;
+  margin-top: 2px;
+}
+
+.storage-hidden-drawer {
+  margin-top: 14px;
+  opacity: 0.72;
+}
+
+.storage-hidden-summary {
+  display: inline-block;
+  font-size: 11px;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px dashed var(--line);
+  user-select: none;
+}
+
+.storage-hidden-drawer[open] .storage-hidden-summary {
+  margin-bottom: 8px;
+}
+
+.storage-hidden-drawer > div {
+  margin-top: 0;
+  padding: 12px 14px;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+@media print {
+  .floating-kpi-dock {
+    display: none !important;
+  }
+}
