@@ -1012,6 +1012,7 @@ function renderCaixa() {
   const monthEntries = getFilteredEntriesByMonth();
   updateKPIs(monthEntries);
   renderEntriesList(monthEntries);
+  renderRelatorioMensal();
 }
 
 function resetEntryForm() {
@@ -1156,35 +1157,90 @@ entriesList.addEventListener("click", async (e) => {
 });
 
 function updateSalePreview() {
-  const qty = Math.max(0, parseBRLAmount(saleQtyInput.value) || 0);
-  const price = Math.max(0, parseBRLAmount(salePriceInput.value) || 0);
-  const cost = Math.max(0, parseBRLAmount(saleCostInput.value) || 0);
-  const rev = qty * price;
-  const totalCost = qty * cost;
-  const profit = rev - totalCost;
+  const q50 = Math.max(0, parseBRLAmount(document.querySelector("#sale-qty-50")?.value) || 0);
+  const p50 = Math.max(0, parseBRLAmount(document.querySelector("#sale-price-50")?.value) || 0);
+  const c50 = Math.max(0, parseBRLAmount(document.querySelector("#sale-cost-50")?.value) || 0);
+  const r50Raw = (document.querySelector("#sale-resell-50")?.value || "").trim();
+  const r50 = r50Raw !== "" ? parseBRLAmount(r50Raw) : NaN;
+
+  const q100 = Math.max(0, parseBRLAmount(document.querySelector("#sale-qty-100")?.value) || 0);
+  const p100 = Math.max(0, parseBRLAmount(document.querySelector("#sale-price-100")?.value) || 0);
+  const c100 = Math.max(0, parseBRLAmount(document.querySelector("#sale-cost-100")?.value) || 0);
+  const r100Raw = (document.querySelector("#sale-resell-100")?.value || "").trim();
+  const r100 = r100Raw !== "" ? parseBRLAmount(r100Raw) : NaN;
+
+  const sub50 = q50 * p50;
+  const cost50 = q50 * c50;
+  const profit50 = sub50 - cost50;
+
+  const sub100 = q100 * p100;
+  const cost100 = q100 * c100;
+  const profit100 = sub100 - cost100;
+
+  const totalRev = sub50 + sub100;
+  const totalCost = cost50 + cost100;
+  const totalProfit = profit50 + profit100;
+
+  let clientProfit50 = null;
+  let clientProfit100 = null;
+  if (q50 > 0 && Number.isFinite(r50)) {
+    clientProfit50 = q50 * (r50 - p50);
+  }
+  if (q100 > 0 && Number.isFinite(r100)) {
+    clientProfit100 = q100 * (r100 - p100);
+  }
+
+  const hasAnyClientResell = clientProfit50 !== null || clientProfit100 !== null;
+  const totalClientProfit = (clientProfit50 || 0) + (clientProfit100 || 0);
+
+  const sub50Box = document.querySelector("#sub-50-box");
+  if (sub50Box) {
+    const c50Text = clientProfit50 !== null
+      ? `Lucro cliente 50g: <b class="${clientProfit50 >= 0 ? "profit-pos" : "profit-neg"}">${formatBRL(clientProfit50)}</b>`
+      : `Lucro cliente 50g: <span>—</span>`;
+    sub50Box.innerHTML = `<span>Subtotal 50g: <b>${formatBRL(sub50)}</b></span><small>${c50Text}</small>`;
+  }
+
+  const sub100Box = document.querySelector("#sub-100-box");
+  if (sub100Box) {
+    const c100Text = clientProfit100 !== null
+      ? `Lucro cliente 100g: <b class="${clientProfit100 >= 0 ? "profit-pos" : "profit-neg"}">${formatBRL(clientProfit100)}</b>`
+      : `Lucro cliente 100g: <span>—</span>`;
+    sub100Box.innerHTML = `<span>Subtotal 100g: <b>${formatBRL(sub100)}</b></span><small>${c100Text}</small>`;
+  }
+
   salePreviewEl.innerHTML = `
-    <span>Total Venda: <b>${formatBRL(rev)}</b></span>
-    <span>Custo: <b>${formatBRL(totalCost)}</b></span>
-    <span>Lucro Estimado: <b class="${profit >= 0 ? "profit-pos" : "profit-neg"}">${formatBRL(profit)}</b></span>
+    <span>Total da Venda: <b>${formatBRL(totalRev)}</b></span>
+    <span>Seu Lucro: <b class="${totalProfit >= 0 ? "profit-pos" : "profit-neg"}">${formatBRL(totalProfit)}</b> (Custo: ${formatBRL(totalCost)})</span>
+    <span>Lucro do Cliente: ${
+      hasAnyClientResell
+        ? `<b class="${totalClientProfit >= 0 ? "profit-pos" : "profit-neg"}">${formatBRL(totalClientProfit)}</b>`
+        : `<b>—</b>`
+    }</span>
   `;
 }
 
-[saleQtyInput, salePriceInput, saleCostInput].forEach((el) => {
-  el.addEventListener("input", updateSalePreview);
+[
+  "#sale-qty-50", "#sale-price-50", "#sale-cost-50", "#sale-resell-50",
+  "#sale-qty-100", "#sale-price-100", "#sale-cost-100", "#sale-resell-100"
+].forEach((sel) => {
+  const el = document.querySelector(sel);
+  if (el) el.addEventListener("input", updateSalePreview);
 });
 
 function resetSaleForm() {
   editingSaleId = null;
-  saleItemFormTitle.textContent = "Registrar venda de material";
-  btnSaveSaleItem.textContent = "Salvar venda de material ↗";
+  saleItemFormTitle.textContent = "Registrar venda de pacotes";
+  btnSaveSaleItem.textContent = "Salvar venda de pacotes ↗";
   btnCancelSaleEdit.hidden = true;
   saleClientSelect.value = "";
   saleMaterialInput.value = "";
-  saleQtyInput.value = "";
-  saleUnitSelect.value = "pacotes";
   saleDateInput.value = getTodayISO();
-  salePriceInput.value = "";
-  saleCostInput.value = "";
+  ["#sale-qty-50", "#sale-price-50", "#sale-cost-50", "#sale-resell-50",
+   "#sale-qty-100", "#sale-price-100", "#sale-cost-100", "#sale-resell-100"].forEach((sel) => {
+    const el = document.querySelector(sel);
+    if (el) el.value = "";
+  });
   saleNotesInput.value = "";
   if (saleSyncCaixaCheckbox) {
     saleSyncCaixaCheckbox.checked = true;
@@ -1204,12 +1260,8 @@ saleItemForm.addEventListener("submit", async (e) => {
 
   const clientId = saleClientSelect.value;
   const foundClient = allClients.find((c) => c.id === clientId);
-  const material = saleMaterialInput.value.trim();
-  const qty = parseBRLAmount(saleQtyInput.value);
-  const unit = saleUnitSelect.value;
+  const material = saleMaterialInput.value.trim() || "Pele de Porco do Tomé";
   const date = saleDateInput.value;
-  const unitPrice = parseBRLAmount(salePriceInput.value);
-  const unitCost = parseBRLAmount(saleCostInput.value);
   const notes = saleNotesInput.value.trim();
   const syncCaixa = Boolean(saleSyncCaixaCheckbox?.checked);
 
@@ -1217,22 +1269,59 @@ saleItemForm.addEventListener("submit", async (e) => {
     saleItemFeedback.textContent = "Selecione um cliente cadastrado.";
     return;
   }
-  if (!material || !date) {
-    saleItemFeedback.textContent = "Preencha o material e a data.";
-    return;
-  }
-  if (!Number.isFinite(qty) || qty <= 0) {
-    saleItemFeedback.textContent = "Informe uma quantidade válida maior que zero.";
-    return;
-  }
-  if (!Number.isFinite(unitPrice) || unitPrice < 0 || !Number.isFinite(unitCost) || unitCost < 0) {
-    saleItemFeedback.textContent = "Informe valores válidos para venda e custo.";
+  if (!date) {
+    saleItemFeedback.textContent = "Preencha a data da venda.";
     return;
   }
 
-  const revenue = qty * unitPrice;
-  const costTotal = qty * unitCost;
-  const profit = revenue - costTotal;
+  const q50 = Math.max(0, parseBRLAmount(document.querySelector("#sale-qty-50")?.value) || 0);
+  const p50 = Math.max(0, parseBRLAmount(document.querySelector("#sale-price-50")?.value) || 0);
+  const c50 = Math.max(0, parseBRLAmount(document.querySelector("#sale-cost-50")?.value) || 0);
+  const r50Raw = (document.querySelector("#sale-resell-50")?.value || "").trim();
+  const r50 = r50Raw !== "" ? parseBRLAmount(r50Raw) : null;
+
+  const q100 = Math.max(0, parseBRLAmount(document.querySelector("#sale-qty-100")?.value) || 0);
+  const p100 = Math.max(0, parseBRLAmount(document.querySelector("#sale-price-100")?.value) || 0);
+  const c100 = Math.max(0, parseBRLAmount(document.querySelector("#sale-cost-100")?.value) || 0);
+  const r100Raw = (document.querySelector("#sale-resell-100")?.value || "").trim();
+  const r100 = r100Raw !== "" ? parseBRLAmount(r100Raw) : null;
+
+  if (q50 <= 0 && q100 <= 0) {
+    saleItemFeedback.textContent = "Informe a quantidade de pacotes de 50g e/ou 100g.";
+    return;
+  }
+  if ((q50 > 0 && p50 <= 0) || (q100 > 0 && p100 <= 0)) {
+    saleItemFeedback.textContent = "Informe o seu valor unitário para cada tamanho de pacote vendido.";
+    return;
+  }
+  if ((r50Raw !== "" && (!Number.isFinite(r50) || r50 < 0)) || (r100Raw !== "" && (!Number.isFinite(r100) || r100 < 0))) {
+    saleItemFeedback.textContent = "Informe um valor de revenda válido para o cliente.";
+    return;
+  }
+
+  const rev50 = q50 * p50;
+  const cost50 = q50 * c50;
+  const profit50 = rev50 - cost50;
+  const clientProfit50 = q50 > 0 && r50 !== null ? q50 * (r50 - p50) : null;
+
+  const rev100 = q100 * p100;
+  const cost100 = q100 * c100;
+  const profit100 = rev100 - cost100;
+  const clientProfit100 = q100 > 0 && r100 !== null ? q100 * (r100 - p100) : null;
+
+  const totalPacks = q50 + q100;
+  const totalGrams = q50 * 50 + q100 * 100;
+  const revenue = rev50 + rev100;
+  const costTotal = cost50 + cost100;
+  const profit = profit50 + profit100;
+
+  const hasClientProfit = clientProfit50 !== null || clientProfit100 !== null;
+  const clientProfitTotal = hasClientProfit ? (clientProfit50 || 0) + (clientProfit100 || 0) : null;
+
+  const partsDesc = [];
+  if (q50 > 0) partsDesc.push(`${formatNumberBR(q50, 0)}x 50g`);
+  if (q100 > 0) partsDesc.push(`${formatNumberBR(q100, 0)}x 100g`);
+  const summaryPacks = partsDesc.join(" + ");
 
   btnSaveSaleItem.disabled = true;
   saleItemFeedback.textContent = "Salvando venda...";
@@ -1244,11 +1333,22 @@ saleItemForm.addEventListener("submit", async (e) => {
       clientId: foundClient.id,
       client: foundClient.name,
       material,
-      qty,
-      unit,
+      summaryPacks,
+      qty: totalPacks,
+      totalGrams,
+      qty50: q50,
+      unitPrice50: p50,
+      unitCost50: c50,
+      resellPrice50: r50,
+      clientProfit50,
+      qty100: q100,
+      unitPrice100: p100,
+      unitCost100: c100,
+      resellPrice100: r100,
+      clientProfit100,
+      clientProfitTotal,
+      unit: "pacotes",
       date,
-      unitPrice,
-      unitCost,
       revenue,
       costTotal,
       profit,
@@ -1261,7 +1361,7 @@ saleItemForm.addEventListener("submit", async (e) => {
         ...payload,
         updatedAt: serverTimestamp()
       });
-      saleItemFeedback.textContent = "Venda de material atualizada.";
+      saleItemFeedback.textContent = "Venda atualizada com sucesso.";
     } else {
       await addDoc(colRef, {
         ...payload,
@@ -1269,28 +1369,29 @@ saleItemForm.addEventListener("submit", async (e) => {
       });
 
       if (syncCaixa && revenue > 0) {
+        const cliNote = clientProfitTotal !== null ? ` · Lucro cliente: ${formatBRL(clientProfitTotal)}` : "";
         await addDoc(collection(db, "empresa", "tome", "lancamentos"), {
           type: "venda",
           amount: revenue,
           date,
-          title: `${material} (${formatNumberBR(qty, qty % 1 === 0 ? 0 : 2)} ${unit})`,
+          title: `${material} (${summaryPacks})`,
           party: foundClient.name,
           clientId: foundClient.id,
           notes: notes
-            ? `${notes} [Lucro líquido: ${formatBRL(profit)}]`
-            : `Venda de material · Lucro líquido: ${formatBRL(profit)}`,
+            ? `${notes} [Seu lucro: ${formatBRL(profit)}${cliNote}]`
+            : `Venda de pacotes (${summaryPacks}) · Seu lucro: ${formatBRL(profit)}${cliNote}`,
           authorId: currentUser.uid,
           authorName,
           createdAt: serverTimestamp()
         });
-        saleItemFeedback.textContent = "Venda registrada no relatório mensal e lançada no Caixa!";
+        saleItemFeedback.textContent = "Venda registrada e lançada automaticamente no Caixa!";
       } else {
-        saleItemFeedback.textContent = "Venda de material registrada no relatório mensal.";
+        saleItemFeedback.textContent = "Venda registrada com sucesso.";
       }
     }
     resetSaleForm();
   } catch (err) {
-    saleItemFeedback.textContent = "Erro ao salvar venda de material: " + (err.code || err.message);
+    saleItemFeedback.textContent = "Erro ao salvar venda: " + (err.code || err.message);
   } finally {
     btnSaveSaleItem.disabled = false;
   }
@@ -1298,71 +1399,104 @@ saleItemForm.addEventListener("submit", async (e) => {
 
 function renderRelatorioMensal() {
   const monthSales = getFilteredSalesByMonth();
+  const monthEntries = getFilteredEntriesByMonth();
   const term = reportSearchInput.value.trim().toLowerCase();
 
   const filtered = monthSales.filter((item) => {
     if (!term) return true;
-    const hay = `${item.client || ""} ${item.material || ""} ${item.notes || ""} ${item.date || ""}`.toLowerCase();
+    const hay = `${item.client || ""} ${item.material || ""} ${item.summaryPacks || ""} ${item.notes || ""} ${item.date || ""}`.toLowerCase();
     return hay.includes(term);
   });
 
-  let totalQty = 0;
+  let totalPacks = 0;
+  let totalGrams = 0;
   let totalRev = 0;
   let totalCost = 0;
   let totalProfit = 0;
+  let totalClientProfit = 0;
+  let hasAnyClientProfit = false;
 
   const clientMap = new Map();
 
   filtered.forEach((item) => {
-    const qty = Number(item.qty || 0);
-    const rev = Number(item.revenue ?? qty * Number(item.unitPrice || 0));
-    const cost = Number(item.costTotal ?? qty * Number(item.unitCost || 0));
+    const q50 = Number(item.qty50 ?? (item.unit === "50g" ? item.qty : 0) ?? 0);
+    const q100 = Number(item.qty100 ?? (item.unit === "100g" ? item.qty : 0) ?? 0);
+    const packs = Number(item.qty ?? (q50 + q100));
+    const grams = Number(item.totalGrams ?? (q50 * 50 + q100 * 100));
+    const rev = Number(item.revenue ?? 0);
+    const cost = Number(item.costTotal ?? 0);
     const profit = Number(item.profit ?? rev - cost);
 
-    totalQty += qty;
+    const cProf = item.clientProfitTotal !== undefined && item.clientProfitTotal !== null
+      ? Number(item.clientProfitTotal)
+      : null;
+
+    totalPacks += packs;
+    totalGrams += grams;
     totalRev += rev;
     totalCost += cost;
     totalProfit += profit;
 
+    if (cProf !== null && Number.isFinite(cProf)) {
+      totalClientProfit += cProf;
+      hasAnyClientProfit = true;
+    }
+
     const key = String(item.client || "Cliente não informado").trim();
     const cur = clientMap.get(key) || {
       client: key,
-      qty: 0,
+      packs: 0,
+      grams: 0,
       revenue: 0,
       cost: 0,
       profit: 0,
+      clientProfit: 0,
+      hasClientProfit: false,
       orders: 0
     };
-    cur.qty += qty;
+    cur.packs += packs;
+    cur.grams += grams;
     cur.revenue += rev;
     cur.cost += cost;
     cur.profit += profit;
+    if (cProf !== null && Number.isFinite(cProf)) {
+      cur.clientProfit += cProf;
+      cur.hasClientProfit = true;
+    }
     cur.orders += 1;
     clientMap.set(key, cur);
   });
 
-  repTotalQty.textContent = `${formatNumberBR(totalQty, totalQty % 1 === 0 ? 0 : 2)} un`;
+  // Considera também gastos registrados no Caixa do período para o panorama geral ao longo das vendas e gastos
+  const caixaGastos = monthEntries
+    .filter((e) => e.type === "gasto")
+    .reduce((acc, e) => acc + Number(e.amount || 0), 0);
+
+  repTotalQty.textContent = `${formatNumberBR(totalPacks, 0)} pct (${formatNumberBR(totalGrams / 1000, 2)} kg)`;
   repTotalRev.textContent = formatBRL(totalRev);
-  repTotalCost.textContent = formatBRL(totalCost);
-  repTotalProfit.textContent = formatBRL(totalProfit);
-  repTotalProfit.className = totalProfit >= 0 ? "profit-pos" : "profit-neg";
+  repTotalCost.textContent = formatBRL(totalCost + caixaGastos);
+  const netAfterExpenses = totalProfit - caixaGastos;
+  repTotalProfit.textContent = formatBRL(netAfterExpenses);
+  repTotalProfit.className = netAfterExpenses >= 0 ? "profit-pos" : "profit-neg";
 
   const clientsSorted = [...clientMap.values()].sort((a, b) => b.profit - a.profit);
   if (clientsSorted.length === 0) {
-    clientProfitTbody.innerHTML = `<tr><td colspan="6" class="empty-state">Nenhuma venda de material registrada neste período.</td></tr>`;
+    clientProfitTbody.innerHTML = `<tr><td colspan="6" class="empty-state">Nenhuma venda de pacotes registrada neste período.</td></tr>`;
   } else {
     clientProfitTbody.innerHTML = clientsSorted
       .map((c) => {
-        const marginPct = c.revenue > 0 ? (c.profit / c.revenue) * 100 : 0;
         const profitClass = c.profit >= 0 ? "profit-pos" : "profit-neg";
+        const cliProfHtml = c.hasClientProfit
+          ? `<span class="${c.clientProfit >= 0 ? "profit-pos" : "profit-neg"}"><b>${formatBRL(c.clientProfit)}</b></span>`
+          : `<span>—</span>`;
         return `
           <tr>
             <td><b>${escapeHTML(c.client)}</b> <small>(${c.orders})</small></td>
-            <td>${formatNumberBR(c.qty, c.qty % 1 === 0 ? 0 : 2)}</td>
+            <td>${formatNumberBR(c.packs, 0)} pct <small>(${formatNumberBR(c.grams / 1000, 2)}kg)</small></td>
             <td>${formatBRL(c.revenue)}</td>
             <td>${formatBRL(c.cost)}</td>
             <td class="${profitClass}"><b>${formatBRL(c.profit)}</b></td>
-            <td>${marginPct.toFixed(1).replace(".", ",")}%</td>
+            <td>${cliProfHtml}</td>
           </tr>
         `;
       })
@@ -1370,35 +1504,60 @@ function renderRelatorioMensal() {
   }
 
   if (filtered.length === 0) {
-    salesItemsList.innerHTML = `<p class="empty-state">Nenhum item vendido encontrado para o filtro atual.</p>`;
+    salesItemsList.innerHTML = `<p class="empty-state">Nenhuma venda de pacotes encontrada para o filtro atual.</p>`;
     return;
   }
 
   salesItemsList.innerHTML = filtered
     .map((item) => {
-      const qty = Number(item.qty || 0);
-      const rev = Number(item.revenue ?? qty * Number(item.unitPrice || 0));
-      const cost = Number(item.costTotal ?? qty * Number(item.unitCost || 0));
+      const q50 = Number(item.qty50 ?? 0);
+      const q100 = Number(item.qty100 ?? 0);
+      const rev = Number(item.revenue ?? 0);
+      const cost = Number(item.costTotal ?? 0);
       const profit = Number(item.profit ?? rev - cost);
+      const cProf = item.clientProfitTotal !== undefined && item.clientProfitTotal !== null
+        ? Number(item.clientProfitTotal)
+        : null;
+
       const dateFmt = item.date ? item.date.split("-").reverse().join("/") : "";
       const profitClass = profit >= 0 ? "profit-pos" : "profit-neg";
+      const summary = item.summaryPacks || `${formatNumberBR(item.qty || 0, 0)} pct`;
+
+      const details50 = q50 > 0
+        ? `50g: ${formatNumberBR(q50, 0)} pct × ${formatBRL(item.unitPrice50)}` +
+          (item.resellPrice50 !== null && item.resellPrice50 !== undefined
+            ? ` (Revenda cliente: ${formatBRL(item.resellPrice50)} → Lucro cliente: ${formatBRL(q50 * (Number(item.resellPrice50) - Number(item.unitPrice50)))})`
+            : "")
+        : "";
+
+      const details100 = q100 > 0
+        ? `100g: ${formatNumberBR(q100, 0)} pct × ${formatBRL(item.unitPrice100)}` +
+          (item.resellPrice100 !== null && item.resellPrice100 !== undefined
+            ? ` (Revenda cliente: ${formatBRL(item.resellPrice100)} → Lucro cliente: ${formatBRL(q100 * (Number(item.resellPrice100) - Number(item.unitPrice100)))})`
+            : "")
+        : "";
 
       return `
         <article class="entry-item" data-id="${escapeHTML(item.id)}">
           <div class="entry-head">
             <div class="entry-tags">
-              <span class="tag tag-${profit >= 0 ? "profit-pos" : "profit-neg"}">Lucro: ${formatBRL(profit)}</span>
+              <span class="tag tag-${profit >= 0 ? "profit-pos" : "profit-neg"}">Seu Lucro: ${formatBRL(profit)}</span>
+              ${
+                cProf !== null && Number.isFinite(cProf)
+                  ? `<span class="tag tag-receber">Lucro Cliente: ${formatBRL(cProf)}</span>`
+                  : ""
+              }
               <span class="entry-date">${escapeHTML(dateFmt)}</span>
             </div>
             <strong class="entry-amount">${formatBRL(rev)}</strong>
           </div>
-          <h4 class="entry-title">${escapeHTML(item.material)} — ${formatNumberBR(qty, qty % 1 === 0 ? 0 : 2)} ${escapeHTML(item.unit || "un")}</h4>
+          <h4 class="entry-title">${escapeHTML(item.material || "Pele de Porco")} — ${escapeHTML(summary)}</h4>
           <div class="entry-party">Cliente: ${escapeHTML(item.client)}</div>
           <div class="entry-metrics-line">
-            <span>Unit. Venda: ${formatBRL(item.unitPrice)}</span>
-            <span>Unit. Custo: ${formatBRL(item.unitCost)}</span>
-            <span>Custo Total: ${formatBRL(cost)}</span>
-            <span class="${profitClass}">Lucro Líquido: ${formatBRL(profit)}</span>
+            ${details50 ? `<span>${escapeHTML(details50)}</span>` : ""}
+            ${details100 ? `<span>${escapeHTML(details100)}</span>` : ""}
+            <span>Seu Custo: ${formatBRL(cost)}</span>
+            <span class="${profitClass}">Seu Lucro Líquido: ${formatBRL(profit)}</span>
           </div>
           ${item.notes ? `<p class="entry-notes">${escapeHTML(item.notes)}</p>` : ""}
           <div class="entry-actions">
@@ -1424,17 +1583,26 @@ salesItemsList.addEventListener("click", async (e) => {
 
   if (action === "edit") {
     editingSaleId = item.id;
-    saleItemFormTitle.textContent = "Editar venda de material";
+    saleItemFormTitle.textContent = "Editar venda de pacotes";
     btnSaveSaleItem.textContent = "Atualizar venda ↗";
     btnCancelSaleEdit.hidden = false;
     const matched = allClients.find((c) => c.id === item.clientId || c.name === item.client);
     saleClientSelect.value = matched ? matched.id : "";
     saleMaterialInput.value = item.material || "";
-    saleQtyInput.value = String(item.qty ?? "").replace(".", ",");
-    saleUnitSelect.value = item.unit || "pacotes";
     saleDateInput.value = item.date || getTodayISO();
-    salePriceInput.value = String(item.unitPrice ?? "").replace(".", ",");
-    saleCostInput.value = String(item.unitCost ?? "").replace(".", ",");
+
+    document.querySelector("#sale-qty-50").value = item.qty50 ? String(item.qty50).replace(".", ",") : "";
+    document.querySelector("#sale-price-50").value = item.unitPrice50 ? String(item.unitPrice50).replace(".", ",") : "";
+    document.querySelector("#sale-cost-50").value = item.unitCost50 ? String(item.unitCost50).replace(".", ",") : "";
+    document.querySelector("#sale-resell-50").value =
+      item.resellPrice50 !== null && item.resellPrice50 !== undefined ? String(item.resellPrice50).replace(".", ",") : "";
+
+    document.querySelector("#sale-qty-100").value = item.qty100 ? String(item.qty100).replace(".", ",") : "";
+    document.querySelector("#sale-price-100").value = item.unitPrice100 ? String(item.unitPrice100).replace(".", ",") : "";
+    document.querySelector("#sale-cost-100").value = item.unitCost100 ? String(item.unitCost100).replace(".", ",") : "";
+    document.querySelector("#sale-resell-100").value =
+      item.resellPrice100 !== null && item.resellPrice100 !== undefined ? String(item.resellPrice100).replace(".", ",") : "";
+
     saleNotesInput.value = item.notes || "";
     if (saleSyncCaixaCheckbox) {
       saleSyncCaixaCheckbox.checked = false;
@@ -1444,7 +1612,7 @@ salesItemsList.addEventListener("click", async (e) => {
     updateSalePreview();
     saleItemForm.scrollIntoView({ behavior: "smooth", block: "start" });
   } else if (action === "delete") {
-    if (window.confirm(`Excluir venda de "${item.material}" para "${item.client}"?`)) {
+    if (window.confirm(`Excluir venda de "${item.summaryPacks || item.material}" para "${item.client}"?`)) {
       if (editingSaleId === id) resetSaleForm();
       await deleteDoc(docRef);
     }
@@ -1456,34 +1624,42 @@ btnExportReportCsv.addEventListener("click", () => {
   const header = [
     "Data",
     "Cliente",
-    "Material",
-    "Quantidade",
-    "Unidade",
-    "Valor_Unitario",
-    "Custo_Unitario",
-    "Faturamento_Total",
+    "Descricao",
+    "Pacotes_50g",
+    "Valor_Un_50g",
+    "Revenda_Cliente_50g",
+    "Pacotes_100g",
+    "Valor_Un_100g",
+    "Revenda_Cliente_100g",
+    "Total_Venda",
     "Custo_Total",
-    "Lucro_Liquido",
+    "Seu_Lucro",
+    "Lucro_Cliente",
     "Observacoes"
   ];
   const lines = [
     header.join(";"),
     ...rows.map((r) => {
-      const qty = Number(r.qty || 0);
-      const rev = Number(r.revenue ?? qty * Number(r.unitPrice || 0));
-      const cost = Number(r.costTotal ?? qty * Number(r.unitCost || 0));
+      const rev = Number(r.revenue ?? 0);
+      const cost = Number(r.costTotal ?? 0);
       const profit = Number(r.profit ?? rev - cost);
+      const cliProf = r.clientProfitTotal !== null && r.clientProfitTotal !== undefined
+        ? String(Number(r.clientProfitTotal).toFixed(2)).replace(".", ",")
+        : "";
       return [
         r.date || "",
         `"${String(r.client || "").replace(/"/g, '""')}"`,
         `"${String(r.material || "").replace(/"/g, '""')}"`,
-        String(qty).replace(".", ","),
-        r.unit || "un",
-        String(Number(r.unitPrice || 0).toFixed(2)).replace(".", ","),
-        String(Number(r.unitCost || 0).toFixed(2)).replace(".", ","),
+        String(Number(r.qty50 || 0)).replace(".", ","),
+        String(Number(r.unitPrice50 || 0).toFixed(2)).replace(".", ","),
+        r.resellPrice50 !== null && r.resellPrice50 !== undefined ? String(Number(r.resellPrice50).toFixed(2)).replace(".", ",") : "",
+        String(Number(r.qty100 || 0)).replace(".", ","),
+        String(Number(r.unitPrice100 || 0).toFixed(2)).replace(".", ","),
+        r.resellPrice100 !== null && r.resellPrice100 !== undefined ? String(Number(r.resellPrice100).toFixed(2)).replace(".", ",") : "",
         String(rev.toFixed(2)).replace(".", ","),
         String(cost.toFixed(2)).replace(".", ","),
         String(profit.toFixed(2)).replace(".", ","),
+        cliProf,
         `"${String(r.notes || "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`
       ].join(";");
     })
@@ -1492,7 +1668,7 @@ btnExportReportCsv.addEventListener("click", () => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `relatorio-material-lucro-${monthFilter.value || "completo"}.csv`;
+  a.download = `relatorio-pacotes-lucro-${monthFilter.value || "completo"}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 });
