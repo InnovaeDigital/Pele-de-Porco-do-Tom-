@@ -340,6 +340,25 @@ loginUser.addEventListener("change", () => {
 // Animação de Boas-Vindas em Tela Cheia ao Logar
 let isLoggingIn = false;
 let welcomeParticlesRaf = null;
+let welcomeHideTimer = null;
+let welcomeExitTimer = null;
+
+function dismissWelcomeAnimation() {
+  const overlay = document.getElementById("welcome-overlay");
+  if (!overlay) return;
+  clearTimeout(welcomeHideTimer);
+  clearTimeout(welcomeExitTimer);
+  overlay.classList.add("exit");
+  welcomeExitTimer = setTimeout(() => {
+    overlay.classList.remove("active", "exit");
+    overlay.style.display = "none";
+    overlay.setAttribute("aria-hidden", "true");
+    if (welcomeParticlesRaf) {
+      cancelAnimationFrame(welcomeParticlesRaf);
+      welcomeParticlesRaf = null;
+    }
+  }, 550);
+}
 
 function playWelcomeAnimation(userName, roleLabel) {
   const overlay = document.getElementById("welcome-overlay");
@@ -347,37 +366,43 @@ function playWelcomeAnimation(userName, roleLabel) {
   const roleEl = document.getElementById("welcome-role-label");
   if (!overlay || !titleEl) return;
 
+  clearTimeout(welcomeHideTimer);
+  clearTimeout(welcomeExitTimer);
+
   const hour = new Date().getHours();
   let greeting = "Bem-vindo";
   if (hour >= 5 && hour < 12) greeting = "Bom dia";
   else if (hour >= 12 && hour < 18) greeting = "Boa tarde";
   else greeting = "Boa noite";
 
-  const firstName = String(userName || "Administrador").trim();
-  titleEl.textContent = `${greeting}, ${firstName}!`;
+  const nameClean = String(userName || "Administrador").trim();
+  titleEl.textContent = `${greeting}, ${nameClean}!`;
   if (roleEl) {
-    roleEl.textContent = `${roleLabel || "Admin"} · Pele de Porco do Tomé`;
+    roleEl.textContent = `Painel do Tomé · ${roleLabel || "Administrador"}`;
   }
 
+  overlay.style.display = "flex";
   overlay.setAttribute("aria-hidden", "false");
   overlay.classList.remove("exit", "active");
   void overlay.offsetWidth;
 
   startWelcomeParticles();
-  overlay.classList.add("active");
+  requestAnimationFrame(() => {
+    overlay.classList.add("active");
+  });
 
-  setTimeout(() => {
-    overlay.classList.add("exit");
-    setTimeout(() => {
-      overlay.classList.remove("active", "exit");
-      overlay.setAttribute("aria-hidden", "true");
-      if (welcomeParticlesRaf) {
-        cancelAnimationFrame(welcomeParticlesRaf);
-        welcomeParticlesRaf = null;
-      }
-    }, 750);
-  }, 2950);
+  welcomeHideTimer = setTimeout(() => {
+    dismissWelcomeAnimation();
+  }, 2800);
 }
+
+document.addEventListener("DOMContentLoaded", () => {
+  const overlay = document.getElementById("welcome-overlay");
+  if (overlay) {
+    overlay.style.display = "none";
+    overlay.addEventListener("click", dismissWelcomeAnimation);
+  }
+});
 
 function startWelcomeParticles() {
   const canvas = document.getElementById("welcome-particles");
@@ -467,7 +492,14 @@ loginForm.addEventListener("submit", async (e) => {
   isLoggingIn = true;
 
   try {
-    await signInWithEmailAndPassword(auth, emailToAuth, passwordToAuth);
+    const credResult = await signInWithEmailAndPassword(auth, emailToAuth, passwordToAuth);
+    const signedEmail = credResult?.user?.email || emailToAuth;
+    const profNow = getProfileByEmail(signedEmail) || {
+      name: credResult?.user?.displayName || signedEmail,
+      role: "admin_full"
+    };
+    const roleTxt = profNow.role === "operador" ? "Operador" : "Admin Full";
+    playWelcomeAnimation(profNow.name, roleTxt);
   } catch (err) {
     isLoggingIn = false;
     if (
@@ -530,7 +562,6 @@ onAuthStateChanged(auth, async (user) => {
 
     if (isLoggingIn) {
       isLoggingIn = false;
-      playWelcomeAnimation(currentProfile.name, roleLabel);
     }
 
     try {

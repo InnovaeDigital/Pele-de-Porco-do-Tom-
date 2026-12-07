@@ -1227,3 +1227,111 @@ input:focus, textarea:focus, select:focus {
 @keyframes welcomeLoadBar {
   to { width: 100%; }
 }
+
+
+/* =========================================================
+   VERSÃO MOBILE SIMPLIFICADA (SEM CONFLITO VISUAL)
+   ========================================================= */
+@media (max-width: 768px) {
+  /* Esconde indicador técnico de armazenamento no celular para evitar confusão */
+  .storage-panel {
+    display: none !important;
+  }
+
+  /* Cabeçalho limpo e direto */
+  .admin-header {
+    position: static;
+    padding: 12px 4%;
+    min-height: auto;
+    gap: 10px;
+  }
+
+  .header-actions {
+    gap: 8px;
+  }
+
+  #btn-export-csv {
+    display: none;
+  }
+
+  .user-pill {
+    flex: 1 1 auto;
+    text-align: left;
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+
+  #btn-logout {
+    min-height: 38px;
+    padding: 6px 12px;
+  }
+
+  /* Abas sem sticky sobreposto */
+  .section-tabs {
+    position: static;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 0;
+    margin-bottom: 18px;
+    background: transparent;
+  }
+
+  .section-tab {
+    min-height: 48px;
+    padding: 10px 8px;
+    font-size: 13px;
+    border-radius: 8px;
+    box-shadow: 2px 2px 0 var(--ink);
+  }
+
+  /* Cards de resumo mais compactos e legíveis */
+  .kpi-grid {
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .kpi-card {
+    padding: 14px;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+
+  .kpi-value {
+    font-size: 20px;
+    margin: 6px 0 3px;
+  }
+
+  /* Animação de boas-vindas simplificada no mobile */
+  .welcome-ring {
+    display: none !important;
+  }
+
+  .welcome-glow {
+    width: 240px;
+    height: 240px;
+  }
+
+  .welcome-badge {
+    width: 96px;
+    height: 96px;
+    margin-bottom: 14px;
+  }
+
+  .welcome-eyebrow {
+    font-size: 10px;
+    letter-spacing: 2px;
+  }
+
+  .welcome-title {
+    font-size: 28px;
+    letter-spacing: -0.5px;
+  }
+
+  .welcome-role {
+    font-size: 13px;
+  }
+
+  .welcome-progress {
+    width: 180px;
+    margin-top: 20px;
+  }
+}
